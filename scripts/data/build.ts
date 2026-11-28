@@ -94,6 +94,13 @@ const chain = load<any[]>('BinData/resonate_chain/resonantchain.json');
 const damage = new Map(load<any[]>('BinData/damage/damage.json').map((d) => [d.Id, d]));
 
 // ---------- characters ----------
+/**
+ * Rows the game stores only with a resource spent, so no damage entry has the row's own multiplier. Element, type,
+ * Concerto and Energy come from the stand-in entry. Denia's Banish Stage 2: one entry per Dark Core (1 core = 280.03%,
+ * 2.5 × 112.01%: the text's +150% per core), all Liberation type with the same 14.7 Concerto / 2.35 Energy.
+ */
+const STAND_IN: Record<string, number> = { 'Banish - Breakdown Form Stage 2 DMG': 12111052110 };
+
 const ROW_DMG = /^\s*[\d.]+%(\*\d+)?(\s*\+\s*[\d.]+%(\*\d+)?)*\s*$/;
 
 function parseTerms(s: string): { pct: number; count: number }[] {
@@ -120,7 +127,7 @@ function buildSkill(s: any, charElement: Element, unmatched: string[]): Skill {
           const lv10 = pct[pct.length - 1];
           // match this term to raw damage entries by their Lv10 multiplier
           const matches = dmgEntries.filter((e: any) => Math.abs((e.RateLv?.[values.length - 1] ?? -1) / 100 - lv10) < 0.006);
-          const m = matches[0];
+          const m = matches[0] ?? (STAND_IN[label] ? damage.get(STAND_IN[label]) : undefined);
           if (!m) unmatched.push(`${s.Id} ${label} term ${i + 1} (${lv10}%)`);
           const term: HitTerm = {
             pct,

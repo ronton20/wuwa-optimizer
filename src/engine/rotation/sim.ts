@@ -2,7 +2,7 @@ import type { Character, GameData, NegativeStatus, Skill, SkillKind } from '../.
 import { computeDamage, ECHO_ROW, echoSkill, matches, type HitContext } from '../damage';
 import { collectEffects, inMode, resolveEffects } from '../effects';
 import type { ActiveEffect, Build, Effect } from '../types';
-import { machineFor, skillOfRow, type GameEvent, type Machine, type MachineState, type Move, type RowRef } from './actions';
+import { machineFor, skillOfRow, UNISON_RESPONSE, type GameEvent, type Machine, type MachineState, type Move, type RowRef } from './actions';
 import { statusDamage, statusRow } from '../negative';
 import { SNOW_RUST_BITE, statusTracker, type ChafeInfo, type StatusHit } from './status';
 import { actionTime, characterOf, timedRule, weaponConcerto, type TimedRule } from './timing';
@@ -315,6 +315,10 @@ export function simulate(rotation: Pick<Rotation, 'steps' | 'freezeLiberation' |
       });
     }
     // swap-cancelled: what the cast gives counts now (it decides the Outro); the hits' Concerto comes after the Outro
+    if (move.spendConcerto) {
+      if (conc(char) + 1e-6 < move.spendConcerto) warn.push(`Not enough Concerto (${Math.floor(conc(char))} / ${move.spendConcerto})`);
+      concerto.set(char, Math.max(0, conc(char) - move.spendConcerto));
+    }
     if (cancelled) { concerto.set(char, Math.min(100, conc(char) + res.concerto - res.onHit + fromWeapon)); late.set(char, (late.get(char) ?? 0) + res.onHit); }
     else concerto.set(char, move.kind === 'Outro' ? 0 : Math.min(100, conc(char) + res.concerto + fromWeapon));
     const own = hits.reduce((s, h) => s + h.value, 0);
@@ -337,16 +341,21 @@ export function simulate(rotation: Pick<Rotation, 'steps' | 'freezeLiberation' |
       for (const ev of events) if (ev.incoming === out && ev.leftAt === undefined) ev.leftAt = t;
       states.set(out, machine(out).swappedOut(state(out)));
       const full = conc(out) >= 100 - 1e-6;
-      const mode = s.swap === 'intro' || s.swap === 'quick' ? s.swap : full ? 'intro' : 'quick';
+      // Unison: the switch triggers Outro + Intro without full Concerto and only Unison is consumed
+      const unison = !!state(out).res?.unison;
+      const mode = s.swap === 'intro' || s.swap === 'quick' ? s.swap : full || unison ? 'intro' : 'quick';
       swaps[i] = mode;
       if (mode === 'intro') {
-        const warn = full ? [] : [`${characterOf(data, out)!.name}'s Concerto isn't full (${Math.floor(conc(out))}/100)`];
+        const warn = full || unison ? [] : [`${characterOf(data, out)!.name}'s Concerto isn't full (${Math.floor(conc(out))}/100)`];
+        const kept = conc(out);
         const o = machine(out).press(state(out), 'outro');
-        states.set(out, o.state);
+        states.set(out, unison ? { ...o.state, res: { ...o.state.res, unison: 0 } } : o.state);
         events.push({ char: out, event: 'outro', t, incoming: s.char, tags: o.move.tags });
         perform(i, out, o.move, 'swap', 0, warn);
-        if (late.has(out)) { concerto.set(out, Math.min(100, late.get(out)!)); late.delete(out); }
-        const intro = machine(s.char).press(state(s.char), 'intro');
+        if (unison) concerto.set(out, kept);
+        if (late.has(out)) { concerto.set(out, Math.min(100, (unison ? kept : 0) + late.get(out)!)); late.delete(out); }
+        if (unison) moves[moves.length - 1].concerto = conc(out);
+        const intro = machine(s.char).press(state(s.char), 'intro', unison ? UNISON_RESPONSE : undefined);
         states.set(s.char, intro.state);
         perform(i, s.char, intro.move, 'swap', timeOf(s.char, intro.move));
       }

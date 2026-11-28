@@ -75,8 +75,12 @@ a `t{n}.` prefix on their ids and keys. Linked teammates follow the owner's own 
   with its type ("Resonance Liberation - …").
 - **Hand-made machines:** Hiyuki, Suisui, Lucilla (checked against the owner's in-game rotation; the test
   "the in-game Suisui > Lucilla > Hiyuki rotation…" replays it), Chisa, Ciaccona, Cartethyia (the owner's ToA floor 1
-  press list replays in "Chisa, Ciaccona and Cartethyia machines…"). Qingxiao and Hsin (from the kit text only; Hsin's machine
-  follows her Resonance Mode: `machineFor` gets the build's `….mode` picks). Everyone else uses `genericMachine`.
+  press list replays in "Chisa, Ciaccona and Cartethyia machines…"). From the kit text only: Qingxiao, Hsin (her machine
+  follows her Resonance Mode: `machineFor` gets the build's `….mode` picks), Denia, Mornye (both teams of Qingxiao /
+  Hsin), Suoming, Lily, Rover: Electro. Everyone else uses `genericMachine`.
+- **Unison** (Suoming, Hsin in Unison mode): `res.unison` on the leaving Resonator makes the switch Outro + Intro
+  without full Concerto, keeps their Concerto, and presses the incoming Intro with `UNISON_RESPONSE` (Manifold Unison,
+  Suoming's Unison Intros). `Move.spendConcerto`: moves that cost Concerto (Rover: Electro's held Overshock, Seal Master).
 - **Gauges from the data:** `HitTerm.special` (damage.json SpecialEnergy1..5) is each hit's gain on the Resonator's
   own gauge: `gaugeOf(c, kind, row, slot)` (Hiyuki's Frostheart = slot 1, Chisa's Ring of Chainsaw = slot 0).
   Where a gauge isn't in the data, the machine's constant says so (`FROSTHEART_SKILL`, `CONVICTION_GAIN`).
@@ -113,16 +117,16 @@ Done: 21 kits modelled (17 marked UNVERIFIED), all weapon passives / sets / main
 teams with linked builds, rotation screen with DPS, Concerto/Energy, timed buffs, buff lanes, main echo damage,
 Negative Status damage for all six statuses + Glacio Bite (game tables), 33 text-only hits for every Resonator.
 
-Waiting on the owner's Tower of Adversity recording of Suisui → Lucilla → Hiyuki (+ the floor's buff list):
-real action times, where Suisui's last 2 Concerto come from (she reaches 98, the game says 100), Frostheart per
-attack, and one Negative Status damage number (e.g. a Glacio Bite hit) to confirm `NEGATIVE_STATUS_FACTOR`.
+Waiting on the owner: Frostheart per attack, a Negative Status damage number other than Glacio Bite, and recordings of
+the Qingxiao (Denia, Mornye) and Hsin teams to replace the gauge estimates (`VOID_PER_BREAKDOWN_BASIC`, `MORNYE_GAIN`,
+`HSIN_GAIN`, `HEART_SWORD_INTENT_GAIN`) and their default action times.
 
 The plan, in order:
 1. Rotation accuracy: recorded timings, time the remaining toggle buffs (hit/debuff/stack triggers), confirm the
    Negative Status base, Havoc Bane's DEF cut on hits and the other stack-limit raises.
 2. Rotation DPS as the single source of truth. Done: the damage panel shows the Resonator's team rotation DPS (main
-   team first; `state/rotationDps.ts`) and the pinned baseline saved build's DPS in the same rotation. Next:
-   hand-made machines for the other 15 kits (skill `model-character`), DPS per saved build in the Builds menu.
+   team first; `state/rotationDps.ts`), the pinned baseline saved build's DPS in the same rotation, and every saved
+   build's DPS in the Builds menu. Next: hand-made machines for the other 10 modelled kits (skill `model-character`).
 3. Optimizer v2: maximize rotation DPS; pick from the owner's echo pool + spares; main echo of any cost; builds
    under 12 cost (e.g. Cartethyia); 4/3/3/1/1 and 4/4/1/1/1 with a 1-piece set plus two 2-piece sets.
 4. Substat playground: change substats, see rotation DPS live.

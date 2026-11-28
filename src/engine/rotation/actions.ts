@@ -39,6 +39,8 @@ export interface Move {
   warn?: string;
   /** Concerto the kit text gives on top of the data ("Spotlight restores 20 Concerto") */
   concerto?: number;
+  /** Concerto the move spends (Rover: Electro's held Overshock: 60); a warning when there isn't enough */
+  spendConcerto?: number;
   /** Resonance Energy the kit text gives on top of the data (before Energy Regen) */
   energy?: number;
   /** a choice the step can change */
@@ -126,6 +128,13 @@ export interface MachineState {
   /** in the air (some moves launch, some only work airborne, plunges land) */
   air?: boolean;
 }
+
+/**
+ * Unison (Suoming, Hsin in Resonance Mode - Unison): `res.unison` = 1 while the Resonator has it. Switching out then
+ * triggers their Outro and the incoming Intro without full Concerto, and only Unison is consumed (the simulator
+ * keeps their Concerto). The incoming Intro is pressed with option 1 (Unison Response) for Resonators who can respond.
+ */
+export const UNISON_RESPONSE = 1;
 
 export interface Machine {
   /** the buttons: Basic, Heavy, Skill, Liberation, Echo, then specials */
@@ -859,12 +868,14 @@ export const HSIN_GAIN = { answerBasic: 10, answerSkill: 15, illumBasic: 30, ill
  * a Modular Heartlock, Stage 2 / Heavy / Skill collapse it), Skill at 300 Illumining Heart: Pillars Aligned → Mechanism
  * Dominion (Basic: Pillars Aligned 1-4, spending Illumining Heart). At 0: Heavy is Beholding, then Stilling All Horizons,
  * ending Dominion and unlocking Pillars Across Heaven (Liberation, back to Answering Form). In Heart Manifest, Liberation
- * otherwise swaps form (Invoked Form). Unison mode: her Illumining Intro goes straight into Mechanism Dominion at 300.
+ * otherwise swaps form (Invoked Form). Unison mode: her Illumining Intro goes straight into Mechanism Dominion at 300;
+ * after an Answering Intro the next Formshift gives her Unison (5 s, not timed: kept until she's switched out); an Intro
+ * that's a Unison Response (or with Source Intent) is Manifold Unison.
  */
 function hsinMachine(c: Character, sequence = 0, modes: Record<string, boolean | number> = {}): Machine {
   const g = genericMachine(c);
   const unison = Number(modes['c.hsin.mode'] ?? 0) === 1;
-  const R = (s: MachineState) => ({ answer: 0, illum: 0, dominion: 0, resolution: 0, law: 0, formshift: 0, manifest: 0, pillars: 0, heartlock: 0, bonus: 0, ...s.res });
+  const R = (s: MachineState) => ({ answer: 0, illum: 0, dominion: 0, resolution: 0, law: 0, formshift: 0, manifest: 0, pillars: 0, heartlock: 0, bonus: 0, intent: 0, uniNext: 0, unison: 0, ...s.res });
   const ans = [1, 2, 3, 4].map((n) => `Basic Attack - Answering Form Stage ${n} DMG`);
   const ill = [1, 2, 3].map((n) => `Basic Attack - Illumining Form Stage ${n} DMG`);
   const aligned = [1, 2, 3, 4].map((n) => `Basic Attack - Illumining Form: Pillars Aligned Stage ${n} DMG`);
@@ -885,8 +896,11 @@ function hsinMachine(c: Character, sequence = 0, modes: Record<string, boolean |
       const r = R(s);
       return s.form === 'illum' ? [{ label: 'Illumining Heart', value: r.illum, max: 300 }] : [{ label: 'Answering Heart', value: r.answer, max: 100 }];
     },
-    press: (s, b) => {
+    press: (s, b, option) => {
       const form = s.form ?? 'answer';
+      // Unison mode: a Unison Response Intro is Manifold Unison and gives Source Intent; an Intro without one spends it for Manifold Unison
+      const manifold = unison && (option === UNISON_RESPONSE || !!R(s).intent);
+      const intent = unison ? (option === UNISON_RESPONSE ? 1 : 0) : 0;
       const r = R(s);
       const at = (f: string, patch: Partial<MachineState>, res: Partial<typeof r> = {}): MachineState => ({ stage: 0, family: f, form: f, air: false, ...patch, res: { ...r, ...res } });
       const m = (kind: SkillKind, row: string, timing: TimingKind, events: GameEvent[], extra: Partial<Move> = {}) => mk(c, kind, [ref(kind, row)], timing, events, extra);
@@ -928,8 +942,8 @@ function hsinMachine(c: Character, sequence = 0, modes: Record<string, boolean |
           return { move: { ...m('Normal', 'Basic Attack - Answering Form Stage 2 DMG', 'basic', ['basic']), label: 'Invoked Form: Answering (Basic Attack - Answering Form Stage 2)' }, state: at('answer', { stage: 2 }) };
         }
         if (b === 'intro') {
-          const row = `Intro Skill - Illumining Form DMG in Resonance Mode - ${modeName}`;
-          return { move: m('Intro', row, 'intro', ['intro'], { cast: true }), state: unison ? at('illum', { family: 'dominion' }, { dominion: 1, illum: 300 }) : at('illum', {}, { illum: illum(HSIN_GAIN.illumIntro) }) };
+          const row = manifold ? 'Intro Skill - Illumining Form: Manifold Unison DMG' : `Intro Skill - Illumining Form DMG in Resonance Mode - ${modeName}`;
+          return { move: m('Intro', row, 'intro', ['intro'], { cast: true }), state: unison ? at('illum', { family: 'dominion' }, { dominion: 1, illum: 300, intent }) : at('illum', {}, { illum: illum(HSIN_GAIN.illumIntro) }) };
         }
         const out = g.press(s, b);
         return { move: out.move, state: b === 'echo' || b === 'outro' ? s : at('illum', {}) };
@@ -953,12 +967,13 @@ function hsinMachine(c: Character, sequence = 0, modes: Record<string, boolean |
         const warn = r.formshift ? undefined : 'Formshift unlocks after Realm Wanderer / Realm Protector';
         return {
           move: { ...mk(c, 'Liberation', [], 'liberation', ['liberation'], { cast: true, warn, named: 'Formshift', special: true }), label: 'Resonance Liberation - Formshift' },
-          state: at('illum', {}, { formshift: 0, manifest: 1, illum: 0, heartlock: 0, bonus: 0, dominion: 0 }),
+          state: at('illum', {}, { formshift: 0, manifest: 1, illum: 0, heartlock: 0, bonus: 0, dominion: 0, unison: r.uniNext, uniNext: 0 }),
         };
       }
       if (b === 'intro') {
-        const row = `Intro Skill - Answering Form DMG in Resonance Mode - ${modeName}`;
-        return { move: m('Intro', row, 'intro', ['intro'], { cast: true }), state: at('answer', { next: unison ? 2 : 3 }, { answer: answer(60) }) };
+        const row = manifold ? 'Intro Skill - Answering Form: Manifold Unison DMG' : `Intro Skill - Answering Form DMG in Resonance Mode - ${modeName}`;
+        // Unison mode: the next Formshift gives her Unison
+        return { move: m('Intro', row, 'intro', ['intro'], { cast: true }), state: at('answer', { next: unison ? 2 : 3 }, { answer: answer(60), intent, uniNext: unison ? 1 : 0 }) };
       }
       const out = g.press(s, b);
       return { move: out.move, state: b === 'echo' || b === 'outro' ? s : at('answer', {}) };
@@ -966,7 +981,419 @@ function hsinMachine(c: Character, sequence = 0, modes: Record<string, boolean |
   };
 }
 
+/**
+ * Void Particle each Breakdown Form Basic Attack consumes. The text says they consume it on hit, not how much:
+ * estimate, one Breakdown string (4 stages) uses a full 100. Replace from a recording.
+ */
+export const VOID_PER_BREAKDOWN_BASIC = 25;
+
+/**
+ * Denia. Stagecraft Form: Basic 1-4 (Void Particle from the game data, HitTerm.special[0]), Phantom Bubble (+25 Void
+ * Particle), Intro It's Been A While! (+25 Void Particle, +1 Dark Core, chains into Stage 4). Liberation Final Act -
+ * Stagecraft Form → Breakdown Form (Entropy Shift: Breakdown Form). Breakdown Form: Basic 1-4 build Conformal Charge
+ * (data, special[2]; twice as fast while holding Void Particle, which they consume and which gives them +50%), Skill is
+ * Beckon, or with Dark Cores Banish Stage 1 then Stage 2 (consumes all Dark Cores, +150% each, +40 Conformal Charge).
+ * Liberation at 100 Conformal Charge: Final Act - Breakdown Form (consumes it and the Void Particle; Erosion Field, its
+ * ticks over 30 s counted at the cast) → Stagecraft Form. Entering combat in Stagecraft: 2 Dark Cores, 20 Void Particle
+ * (S3: the max). Not timed: Dark Cores every 12 s and Void Particle per second in Entropy Shift.
+ */
+function deniaMachine(c: Character, sequence = 0): Machine {
+  const g = genericMachine(c);
+  const maxCores = sequence >= 3 ? 5 : 3;
+  const R = (s: MachineState) => ({ void: 0, charge: 0, cores: 0, banish: 0, ...s.res });
+  const VOID = 0, CHARGE = 2;
+  const stage = [1, 2, 3, 4].map((n) => `Basic Attack - Stagecraft Form Stage ${n} DMG`);
+  const brk = [1, 2, 3, 4].map((n) => `Basic Attack - Breakdown Form Stage ${n} DMG`);
+  const ticks = Math.floor(30 / (sequence >= 4 ? 3 : 4));
+  const hints: Record<string, string> = {
+    basic: 'Stagecraft: Basic 1-4 (Void Particle) · Breakdown: Basic 1-4 (Conformal Charge, faster with Void Particle) · after Banish Stage 1: Stage 2',
+    skill: 'Stagecraft: Phantom Bubble (+25 Void Particle) · Breakdown: Beckon, or Banish with Dark Cores (press again: Stage 2)',
+    liberation: 'Final Act - Stagecraft Form (→ Breakdown Form) · Final Act - Breakdown Form at 100 Conformal Charge (Erosion Field, → Stagecraft Form)',
+  };
+  return {
+    buttons: BASE_BUTTONS.map((b) => ({ ...b, hint: hints[b.id] ?? b.hint })),
+    exact: g.exact,
+    initial: () => ({ stage: 0, family: 'stage', form: 'stage', res: { cores: sequence >= 3 ? maxCores : 2, void: sequence >= 3 ? 100 : 20 } }),
+    swappedOut: (s) => ({ ...s, stage: 0, next: undefined, air: false, res: { ...R(s), banish: 0 } }),
+    gauges: (s) => {
+      const r = R(s);
+      return [...(s.form === 'break' ? [{ label: 'Conformal Charge', value: Math.round(r.charge), max: 100 }] : []),
+        { label: 'Void Particle', value: Math.round(r.void), max: 100 }, { label: 'Dark Cores', value: r.cores, max: maxCores }];
+    },
+    press: (s, b) => {
+      const form = s.form ?? 'stage';
+      const r = R(s);
+      const at = (f: string, patch: Partial<MachineState>, res: Partial<typeof r> = {}): MachineState => ({ stage: 0, family: f, form: f, air: false, ...patch, res: { ...r, banish: 0, ...res } });
+      const levels = { 'c.den.breakdown': form === 'break' ? 1 : 0, 'c.den.void': form === 'break' && r.void > 0 ? 1 : 0 };
+      const voidUp = (row: string, kind: SkillKind = 'Normal') => Math.min(100, r.void + gaugeOf(c, kind, row, VOID));
+      if (form === 'break') {
+        const charge = (row: string, kind: SkillKind = 'Normal') => Math.min(100, r.charge + gaugeOf(c, kind, row, CHARGE) * (kind === 'Normal' && r.void > 0 ? 2 : 1));
+        if ((b === 'basic' || b === 'skill') && r.banish) {
+          const row = 'Banish - Breakdown Form Stage 2 DMG';
+          return {
+            move: { ...mk(c, 'Skill', [ref('Skill', row)], 'skill', ['skill'], { levels: { ...levels, 'c.den.cores': r.cores } }), label: `Banish - Breakdown Form Stage 2 (${r.cores} Dark Core${r.cores === 1 ? '' : 's'})` },
+            state: at('break', {}, { cores: 0, charge: Math.min(100, r.charge + 40) }),
+          };
+        }
+        if (b === 'basic') {
+          const n = s.next !== undefined ? s.next : s.family === 'break' ? s.stage % 4 : 0;
+          return { move: mk(c, 'Normal', [ref('Normal', brk[n])], 'basic', ['basic'], { levels }), state: at('break', { stage: n + 1 }, { charge: charge(brk[n]), void: Math.max(0, r.void - VOID_PER_BREAKDOWN_BASIC) }) };
+        }
+        if (b === 'heavy') return { move: mk(c, 'Normal', [ref('Normal', 'Heavy Attack - Breakdown Form DMG')], 'heavy', ['heavy'], { levels }), state: at('break', {}, { charge: charge('Heavy Attack - Breakdown Form DMG') }) };
+        if (b === 'skill') {
+          if (r.cores > 0) return { move: mk(c, 'Skill', [ref('Skill', 'Banish - Breakdown Form Stage 1 DMG')], 'skill', ['skill'], { cast: true, levels }), state: { ...at('break', {}), res: { ...r, banish: 1 } } };
+          return { move: mk(c, 'Skill', [ref('Skill', 'Beckon - Breakdown Form DMG')], 'skill', ['skill'], { cast: true, levels }), state: at('break', {}, { charge: charge('Beckon - Breakdown Form DMG', 'Skill') }) };
+        }
+        if (b === 'liberation') {
+          const warn = r.charge < 100 ? `Final Act - Breakdown Form needs 100 Conformal Charge (has ${Math.round(r.charge)})` : undefined;
+          const rows = [ref('Liberation', 'Final Act - Breakdown Form DMG'), { ...ref('Forte', 'Erosion Field DMG per tick'), times: ticks }];
+          return {
+            // S3: casting it restores 30 Concerto
+            move: { ...mk(c, 'Liberation', rows, 'liberation', ['liberation'], { cast: true, warn, special: true, levels, ...(sequence >= 3 ? { concerto: 30 } : {}) }), label: `Resonance Liberation - Final Act - Breakdown Form + Erosion Field ×${ticks} (30 s)` },
+            state: at('stage', {}, { charge: 0, void: 0 }),
+          };
+        }
+        if (b === 'intro') return { move: mk(c, 'Intro', [ref('Intro', 'Knock Knock DMG')], 'intro', ['intro'], { cast: true, levels: { ...levels, 'c.den.breakdown': 1 } }), state: at('break', {}, { void: Math.min(100, r.void + 25), cores: Math.min(maxCores, r.cores + 1) }) };
+        const out = g.press(s, b);
+        return { move: out.move, state: b === 'echo' || b === 'outro' ? s : at('break', {}) };
+      }
+      // Stagecraft Form
+      if (b === 'basic') {
+        const n = s.next !== undefined ? s.next : s.family === 'stage' ? s.stage % 4 : 0;
+        return { move: mk(c, 'Normal', [ref('Normal', stage[n])], 'basic', ['basic'], { levels }), state: at('stage', { stage: n + 1 }, { void: voidUp(stage[n]) }) };
+      }
+      if (b === 'heavy') return { move: mk(c, 'Normal', [ref('Normal', 'Heavy Attack - Stagecraft Form DMG')], 'heavy', ['heavy'], { levels }), state: at('stage', {}, { void: voidUp('Heavy Attack - Stagecraft Form DMG') }) };
+      if (b === 'skill') return { move: mk(c, 'Skill', [ref('Skill', 'Phantom Bubble - Stagecraft Form DMG')], 'skill', ['skill'], { cast: true, levels }), state: at('stage', {}, { void: Math.min(100, r.void + 25) }) };
+      if (b === 'liberation') return { move: mk(c, 'Liberation', [ref('Liberation', 'Final Act - Stagecraft Form DMG')], 'liberation', ['liberation'], { cast: true, levels }), state: at('break', {}) };
+      if (b === 'intro') return { move: mk(c, 'Intro', [ref('Intro', "It's Been A While! DMG")], 'intro', ['intro'], { cast: true, levels }), state: at('stage', { next: 3 }, { void: Math.min(100, r.void + 25), cores: Math.min(maxCores, r.cores + 1) }) };
+      const out = g.press(s, b);
+      return { move: out.move, state: b === 'echo' || b === 'outro' ? s : at('stage', {}) };
+    },
+  };
+}
+
+/**
+ * Rest Mass Energy and Relative Momentum Mornye's moves gain. Not in the damage data and the text gives no numbers:
+ * estimates, Basic 1-4 fills Rest Mass Energy and Wide Field Basic 1-3 + Distributed Array fills Relative Momentum.
+ */
+export const MORNYE_GAIN = { restBasic: 25, restHeavy: 25, restOptimal: 50, momentumBasic: 25, momentumArray: 25 };
+
+/**
+ * Mornye. Baseline Mode: Basic 1-4 and Heavy build Rest Mass Energy; Skill is Expectation Error (parry; when attacked:
+ * Optimal Solution); Heavy at 100 Rest Mass Energy: Geopotential Shift → Wide Field Observation Mode (in the air,
+ * generating a Syntony Field). Intro Convergence enters it too (+20 Concerto, Blueprint). In it: Basic 1-3 (Stage 3:
+ * +20 Concerto once per mode, Blueprint) and Skill Distributed Array build Relative Momentum; at 100, Basic or Heavy is
+ * Inversion. Switching out ends the mode.
+ */
+function mornyeMachine(c: Character, sequence = 0): Machine {
+  const g = genericMachine(c);
+  const R = (s: MachineState) => ({ rest: 0, momentum: 0, wfConcerto: 0, ...s.res });
+  const base = [1, 2, 3, 4].map((n) => `Basic Attack Stage ${n} DMG`);
+  const wf = [1, 2, 3].map((n) => `Basic Attack - Wide Field Observation Mode Stage ${n} DMG`);
+  const field = ref('Forte', 'Syntony Field DMG');
+  const hints: Record<string, string> = {
+    basic: 'Baseline: Basic 1-4 (Rest Mass Energy) · Wide Field Observation Mode: Basic 1-3 (Relative Momentum), Inversion at 100',
+    heavy: 'Geopotential Shift at 100 Rest Mass Energy (→ Wide Field Observation Mode) · Inversion at 100 Relative Momentum',
+    skill: 'Expectation Error (pick: parried → Optimal Solution) · Wide Field Observation Mode: Distributed Array',
+  };
+  return {
+    buttons: BASE_BUTTONS.map((b) => ({ ...b, hint: hints[b.id] ?? b.hint })),
+    exact: g.exact,
+    initial: () => ({ stage: 0, family: 'base', form: 'base', res: {} }),
+    swappedOut: (s) => ({ ...s, stage: 0, next: undefined, air: false, form: 'base', family: 'base' }),
+    gauges: (s) => {
+      const r = R(s);
+      return s.form === 'wf' ? [{ label: 'Relative Momentum', value: r.momentum, max: 100 }] : [{ label: 'Rest Mass Energy', value: r.rest, max: 100 }];
+    },
+    press: (s, b, option) => {
+      const form = s.form ?? 'base';
+      const r = R(s);
+      const at = (f: string, patch: Partial<MachineState>, res: Partial<typeof r> = {}): MachineState => ({ stage: 0, family: f, form: f, air: f === 'wf', ...patch, res: { ...r, ...res } });
+      const rest = (n: number) => ({ rest: Math.min(100, r.rest + n) });
+      const enterWf = { rest: 0, wfConcerto: 0 };
+      if (b === 'intro') return { move: { ...mk(c, 'Intro', [ref('Intro', 'Skill DMG'), field], 'intro', ['intro'], { cast: true, concerto: 20 }), label: 'Intro Skill - Convergence + Syntony Field' }, state: at('wf', {}, enterWf) };
+      if (form === 'wf') {
+        const inversion = () => ({ move: mk(c, 'Forte', [ref('Forte', 'Heavy Attack - Inversion DMG')], 'heavy', ['heavy'], { special: true }), state: at('wf', {}, { momentum: 0 }) });
+        if ((b === 'basic' || b === 'heavy') && r.momentum >= 100) return inversion();
+        if (b === 'basic') {
+          const n = s.family === 'wf' ? s.stage % 3 : 0;
+          const bonus = n === 2 && !r.wfConcerto;
+          return { move: mk(c, 'Normal', [ref('Normal', wf[n])], 'basic', ['basic'], bonus ? { concerto: 20 } : {}), state: at('wf', { stage: n + 1 }, { momentum: Math.min(100, r.momentum + MORNYE_GAIN.momentumBasic), ...(bonus ? { wfConcerto: 1 } : {}) }) };
+        }
+        if (b === 'heavy') return { move: mk(c, 'Normal', [], 'heavy', [], { label: 'Heavy Attack', warn: `Inversion needs 100 Relative Momentum (has ${r.momentum})` }), state: s };
+        if (b === 'skill') {
+          // S3: +25 Concerto and +100 Relative Momentum
+          const s3 = sequence >= 3;
+          return { move: mk(c, 'Skill', [ref('Skill', 'Distributed Array DMG')], 'skill', ['skill'], { cast: true, ...(s3 ? { concerto: 25 } : {}) }), state: at('wf', {}, { momentum: s3 ? 100 : Math.min(100, r.momentum + MORNYE_GAIN.momentumArray) }) };
+        }
+        if (b === 'liberation') return { move: mk(c, 'Liberation', [ref('Liberation', 'Skill DMG')], 'liberation', ['liberation'], { cast: true }), state: at('wf', {}) };
+        const out = g.press(s, b);
+        return { move: out.move, state: b === 'echo' || b === 'outro' ? s : at('wf', {}) };
+      }
+      if (b === 'basic') {
+        const n = s.next !== undefined ? s.next : s.family === 'base' ? s.stage % 4 : 0;
+        return { move: mk(c, 'Normal', [ref('Normal', base[n])], 'basic', ['basic']), state: at('base', { stage: n + 1 }, rest(MORNYE_GAIN.restBasic)) };
+      }
+      if (b === 'heavy') {
+        if (r.rest >= 100) return { move: { ...mk(c, 'Forte', [ref('Forte', 'Heavy Attack - Geopotential Shift DMG'), field], 'heavy', ['heavy'], { special: true }), label: 'Heavy Attack - Geopotential Shift + Syntony Field' }, state: at('wf', {}, enterWf) };
+        return { move: mk(c, 'Normal', [ref('Normal', 'Heavy Attack DMG')], 'heavy', ['heavy']), state: at('base', {}, rest(MORNYE_GAIN.restHeavy)) };
+      }
+      if (b === 'skill') {
+        const parried = (option ?? 0) === 1;
+        const choice: Choice = { label: 'Expectation Error', options: ['Not attacked (Basic → Stage 2)', 'Parried → Optimal Solution'], value: parried ? 1 : 0 };
+        if (parried) return { move: mk(c, 'Skill', [ref('Skill', 'Optimal Solution DMG')], 'skill', ['skill'], { cast: true, choice }), state: at('base', {}, rest(MORNYE_GAIN.restOptimal)) };
+        return { move: { ...mk(c, 'Skill', [], 'skill', ['skill'], { cast: true, choice, named: 'Expectation Error' }), label: 'Resonance Skill - Expectation Error' }, state: at('base', { next: 1 }) };
+      }
+      if (b === 'liberation') return { move: mk(c, 'Liberation', [ref('Liberation', 'Skill DMG')], 'liberation', ['liberation'], { cast: true }), state: at('base', {}) };
+      const out = g.press(s, b);
+      return { move: out.move, state: b === 'echo' || b === 'outro' ? s : at('base', {}) };
+    },
+  };
+}
+
+/**
+ * Suoming. Awakened Mind: Basic 1-3; Skill Rift Cleaver (→ Stage 2; pick: parried → + Crimson Gleam, → Stage 3);
+ * at 800 Delusion Sealed Delusion → Deep Mind. Intro Flash Rift → Deep Mind. Deep Mind: Basic is Unfurled Canopy
+ * 1-4; Heavy = holding Basic: after Stage 2 Whirling Thunder 1, then 2; after Stage 3, Stage 4. Skill: Rift Cleaver
+ * (→ Stage 3; parried: + Crimson Gleam → Stage 4); at 800 Delusion Unforsaken Mind, then Basic or Skill is Engraved
+ * Heart (→ Awakened Mind). Intro Thunder Rending (+200 Delusion, → Whirling Thunder 2). Liberation (Deep Mind only):
+ * +200 Delusion and Unison. Rift Cleaver with Unison: Seal Master (spends Unison and 20 Concerto; Unfurled Canopy
+ * +5 Concerto per stage, Stage 4 → Stage 2). Switching out with Unison: Outro (+ Thunder Crests ×6) and the incoming Intro.
+ * Delusion per hit is in the game data (HitTerm.special[0]).
+ */
+function suomingMachine(c: Character): Machine {
+  const g = genericMachine(c);
+  const R = (s: MachineState) => ({ deep: 0, delusion: 0, unison: 0, seal: 0, engraved: 0, ...s.res });
+  const awake = [1, 2, 3].map((n) => `Basic Attack Stage ${n} DMG`);
+  const unf = [1, 2, 3, 4].map((n) => `Basic Attack - Unfurled Canopy Stage ${n} DMG`);
+  const wt = [1, 2].map((n) => `Basic Attack - Unfurled Canopy: Whirling Thunder Stage ${n} DMG`);
+  const DELUSION = 0;
+  const hints: Record<string, string> = {
+    basic: 'Awakened Mind: Basic 1-3 · Deep Mind: Unfurled Canopy 1-4 · after Unforsaken Mind: Engraved Heart',
+    heavy: 'Hold Basic (Deep Mind): after Stage 2 Whirling Thunder 1-2, after Stage 3 Stage 4',
+    skill: 'Rift Cleaver (pick: parried → Crimson Gleam) · with Unison: Seal Master · at 800 Delusion: Sealed Delusion / Unforsaken Mind',
+    liberation: 'Miasma Lock (Deep Mind): +200 Delusion, Unison (the next switch triggers her Outro and the Intro)',
+  };
+  return {
+    buttons: BASE_BUTTONS.map((b) => ({ ...b, hint: hints[b.id] ?? b.hint })),
+    exact: g.exact,
+    initial: () => ({ stage: 0, family: 'awake', form: 'awake', res: {} }),
+    // Seal Master ends when she's switched out
+    swappedOut: (s) => ({ ...s, stage: 0, next: undefined, air: false, res: { ...R(s), seal: 0, engraved: 0 } }),
+    gauges: (s) => [{ label: 'Delusion', value: Math.round(R(s).delusion), max: 800 }],
+    press: (s, b, option) => {
+      const r = R(s);
+      const deep = !!r.deep;
+      const f = deep ? 'deep' : 'awake';
+      const at = (patch: Partial<MachineState>, res: Partial<typeof r> = {}): MachineState => {
+        const next = { ...r, ...res };
+        const form = next.deep ? 'deep' : 'awake';
+        return { stage: 0, family: form, form, air: false, ...patch, res: next };
+      };
+      const levels = { 'c.suo.seal': r.seal, 'c.suo.sealcd': r.seal, 'c.suo.s6cd': r.seal };
+      const gain = (rows: RowRef[]) => ({ delusion: Math.min(800, r.delusion + rows.reduce((a, x) => a + gaugeOf(c, x.skillKind, x.row, DELUSION), 0)) });
+      const sealConcerto = r.seal ? { concerto: 5 } : {};
+      const N = (rows: string[], timing: TimingKind, patch: Partial<MachineState>, res: Partial<typeof r> = {}, extra: Partial<Move> = {}) => {
+        const refs = rows.map((x) => ref('Normal', x));
+        return { move: mk(c, 'Normal', refs, timing, [eventOf(timing)], { levels, ...extra }), state: at(patch, { ...gain(refs), ...res }) };
+      };
+      if (r.engraved && (b === 'basic' || b === 'skill')) {
+        const hold = (option ?? 0) === 1;
+        const choice: Choice = { label: 'Engraved Heart', options: ['Press', 'Hold (the continuous hits too)'], value: hold ? 1 : 0 };
+        const rows = ['Basic Attack - Umbral Canopy: Engraved Heart DMG', ...(hold ? ['Basic Attack - Umbral Canopy: Engraved Heart DMG (Hold)'] : [])].map((x) => ref('Forte', x));
+        return { move: mk(c, 'Forte', rows, 'basic', ['basic'], { levels, choice, special: true }), state: at({}, { deep: 0, delusion: 0, engraved: 0 }) };
+      }
+      if (b === 'basic' && deep) {
+        if (s.family === 'wt' && s.stage === 1) return N([wt[1]], 'basic', { stage: 2, family: 'wt' }, {}, sealConcerto);
+        const n = s.next !== undefined ? s.next : s.family === 'deep' ? s.stage % 4 : 0;
+        // Seal Master: Stage 4 chains into Stage 2
+        return N([unf[n]], 'basic', n === 3 && r.seal ? { next: 1 } : { stage: n + 1 }, {}, sealConcerto);
+      }
+      if (b === 'basic') {
+        const n = s.next !== undefined ? s.next : s.family === 'awake' ? s.stage % 3 : 0;
+        return N([awake[n]], 'basic', { stage: n + 1 });
+      }
+      if (b === 'heavy') {
+        if (!deep) return N([awake[s.family === 'awake' ? s.stage % 3 : 0]], 'basic', { stage: (s.family === 'awake' ? s.stage % 3 : 0) + 1 });
+        if (s.family === 'wt' && s.stage === 1) return N([wt[1]], 'basic', { stage: 2, family: 'wt' }, {}, sealConcerto);
+        const at2 = s.family === 'deep' && s.next === undefined && s.stage === 2;
+        if (at2) return N([wt[0]], 'basic', { stage: 1, family: 'wt' }, {}, sealConcerto);
+        if (s.family === 'deep' && s.next === undefined && s.stage === 3) return N([unf[3]], 'basic', r.seal ? { next: 1 } : { stage: 4 }, {}, sealConcerto);
+        // held from the start: Stage 1 and 2 in succession
+        const held = N([unf[0], unf[1]], 'basic', { stage: 2 }, {}, r.seal ? { concerto: 10 } : {});
+        return { ...held, move: { ...held.move, label: 'Basic Attack - Unfurled Canopy Stage 1-2 (held)' } };
+      }
+      if (b === 'skill') {
+        if (r.delusion >= 800) {
+          if (!deep) return { move: mk(c, 'Forte', [ref('Forte', 'Resonance Skill - Furled Canopy: Sealed Delusion DMG')], 'skill', ['skill'], { levels, special: true }), state: at({}, { deep: 1, delusion: 0 }) };
+          return { move: mk(c, 'Forte', [ref('Forte', 'Resonance Skill - Unfurled Canopy: Unforsaken Mind DMG')], 'skill', ['skill'], { levels, special: true }), state: at({}, { engraved: 1 }) };
+        }
+        if (r.unison) {
+          return { move: mk(c, 'Skill', [ref('Skill', 'Resonance Skill - Furled Canopy: Rift Cleaver DMG')], 'skill', ['skill'], { cast: true, levels, spendConcerto: 20, special: true }), state: at({ next: deep ? 2 : 1 }, { unison: 0, delusion: 0, seal: 1 }) };
+        }
+        const parried = (option ?? 0) === 1;
+        const choice: Choice = { label: 'Rift Cleaver', options: ['Not attacked', 'Parried → Crimson Gleam'], value: parried ? 1 : 0 };
+        const rows = [ref('Skill', 'Resonance Skill - Furled Canopy: Rift Cleaver DMG'), ...(parried ? [ref('Skill', 'Resonance Skill - Unfurled Canopy: Crimson Gleam DMG')] : [])];
+        return { move: mk(c, 'Skill', rows, 'skill', ['skill'], { cast: true, levels, choice }), state: at({ next: parried ? (deep ? 3 : 2) : (deep ? 2 : 1) }, gain(rows)) };
+      }
+      if (b === 'liberation') {
+        const warn = deep ? undefined : 'Resonance Liberation is only available in the Deep Mind state';
+        return { move: mk(c, 'Liberation', [ref('Liberation', 'Resonance Liberation - Umbral Canopy: Miasma Lock DMG')], 'liberation', ['liberation'], { cast: true, levels, warn }), state: at({ family: f }, { unison: 1, seal: 0, delusion: Math.min(800, r.delusion + 200) }) };
+      }
+      if (b === 'intro') {
+        const uni = option === UNISON_RESPONSE;
+        const row = deep ? (uni ? 'Intro Skill - Unfurled Canopy: Whirling Thunder (Unison) DMG' : 'Intro Skill - Unfurled Canopy: Thunder Rending DMG')
+          : uni ? 'Intro Skill - Furled Canopy: Sealed Delusion (Unison) DMG' : 'Intro Skill - Furled Canopy: Flash Rift DMG';
+        // Unison intros: +10 Concerto (Rain-Soaked Covenant, once per 25 s)
+        const move = mk(c, 'Intro', [ref('Intro', row)], 'intro', ['intro'], { cast: true, levels, ...(uni ? { concerto: 10 } : {}) });
+        return { move, state: deep ? at({ stage: 1, family: 'wt' }, { delusion: Math.min(800, r.delusion + 200) }) : at({}, { deep: 1, delusion: 0 }) };
+      }
+      if (b === 'outro' && r.unison) {
+        // Blight Rain, Miasmic Thunder: a Thunder Crest a second while the incoming Resonator hits, up to 6 (estimate: all 6)
+        const o = g.press(s, 'outro').move;
+        return { move: { ...o, rows: [...o.rows, { ...ref('Liberation', 'Resonance Liberation - Blight Rain, Miasmic Thunder DMG'), times: 6 }], label: `${o.label} + Thunder Crest ×6` }, state: s };
+      }
+      const out = g.press(s, b);
+      return { move: out.move, state: b === 'echo' || b === 'outro' ? s : at({}) };
+    },
+  };
+}
+
+/**
+ * Lily. Basic 1-4 build Dream Perfume (game data, HitTerm.special[0]); Skill alternates Nightmare Blend (Woven Fairytale
+ * → Woven Phantasm) and Reverie Blend, +130 Dream Perfume. Heavy at 300 Dream Perfume: Woven Fairytale / Phantasm and its
+ * Finale / End (consumes it; Concerto from the text: up to 30 during it, +10 Finale, +15 Woven Scent). Liberation: Slumberland
+ * (its Dreambind hits aren't counted), and her next Intro is Eternal Bloom (+130 Dream Perfume, +10 Concerto; S3: +170
+ * more). Intro First Bloom chains into Stage 3. The "once every 20 s" limits aren't timed.
+ */
+function lilyMachine(c: Character, sequence = 0): Machine {
+  const g = genericMachine(c);
+  const R = (s: MachineState) => ({ perfume: 0, phantasm: 0, bloom: 0, ...s.res });
+  const stages = [1, 2, 3, 4].map((n) => `Basic Attack Stage ${n} DMG`);
+  const PERFUME = 0;
+  const hints: Record<string, string> = {
+    basic: 'Basic 1-4 (Dream Perfume)',
+    heavy: 'Woven Fairytale / Phantasm + Finale at 300 Dream Perfume',
+    skill: 'Nightmare Blend / Reverie Blend (+130 Dream Perfume, swaps the Woven Heavy)',
+    liberation: 'Into the Dream Cradle: Slumberland; the next Intro is Eternal Bloom',
+  };
+  return {
+    buttons: BASE_BUTTONS.map((b) => ({ ...b, hint: hints[b.id] ?? b.hint })),
+    exact: g.exact,
+    initial: () => ({ stage: 0, family: 'basic', form: 'normal', res: { perfume: sequence >= 3 ? 170 : 0 } }),
+    swappedOut: (s) => ({ ...s, stage: 0, next: undefined, air: false }),
+    gauges: (s) => [{ label: 'Dream Perfume', value: Math.round(R(s).perfume), max: 300 }],
+    press: (s, b) => {
+      const r = R(s);
+      const at = (patch: Partial<MachineState>, res: Partial<typeof r> = {}): MachineState => ({ stage: 0, family: 'basic', form: 'normal', air: false, ...patch, res: { ...r, ...res } });
+      const perfume = (n: number) => Math.min(300, r.perfume + n);
+      if (b === 'basic') {
+        const n = s.next !== undefined ? s.next : s.family === 'basic' ? s.stage % 4 : 0;
+        return { move: mk(c, 'Normal', [ref('Normal', stages[n])], 'basic', ['basic']), state: at({ stage: n + 1 }, { perfume: perfume(gaugeOf(c, 'Normal', stages[n], PERFUME)) }) };
+      }
+      if (b === 'heavy') {
+        const rows = r.phantasm ? ['Heavy Attack - Woven Phantasm DMG', "Heavy Attack - Phantasm's End DMG"] : ['Heavy Attack - Woven Fairytale DMG', "Heavy Attack - Fairytale's Finale DMG"];
+        const warn = r.perfume < 300 ? `Woven ${r.phantasm ? 'Phantasm' : 'Fairytale'} needs 300 Dream Perfume (has ${Math.round(r.perfume)})` : undefined;
+        // S3: the Finale / End restores 10 Resonance Energy
+        const label = r.phantasm ? "Heavy Attack - Woven Phantasm + Phantasm's End" : "Heavy Attack - Woven Fairytale + Fairytale's Finale";
+        return { move: { ...mk(c, 'Forte', rows.map((x) => ref('Forte', x)), 'heavy', ['heavy'], { warn, special: true, concerto: 30 + 10 + 15, ...(sequence >= 3 ? { energy: 10 } : {}) }), label }, state: at({}, { perfume: 0 }) };
+      }
+      if (b === 'skill') {
+        const row = r.phantasm ? 'Resonance Skill - Reverie Blend DMG' : 'Resonance Skill - Nightmare Blend DMG';
+        // its "Reverie Blend/Nightmare Blend Concerto Regen" row: 8
+        return { move: mk(c, 'Skill', [ref('Skill', row)], 'skill', ['skill'], { cast: true, concerto: 8 }), state: at({}, { perfume: perfume(130), phantasm: r.phantasm ? 0 : 1 }) };
+      }
+      // S3: +10 Concerto
+      if (b === 'liberation') return { move: { ...mk(c, 'Liberation', [], 'liberation', ['liberation'], { cast: true, ...(sequence >= 3 ? { concerto: 10 } : {}) }), label: 'Resonance Liberation - Into the Dream Cradle' }, state: at({}, { bloom: 1 }) };
+      if (b === 'intro') {
+        if (r.bloom) return { move: mk(c, 'Intro', [ref('Intro', 'Intro Skill - Eternal Bloom DMG')], 'intro', ['intro'], { cast: true, concerto: 10, special: true }), state: at({ next: 2 }, { bloom: 0, perfume: perfume(130 + (sequence >= 3 ? 170 : 0)) }) };
+        return { move: mk(c, 'Intro', [ref('Intro', 'Intro Skill - First Bloom DMG')], 'intro', ['intro'], { cast: true }), state: at({ next: 2 }) };
+      }
+      const out = g.press(s, b);
+      return { move: out.move, state: b === 'echo' || b === 'outro' ? s : at({}) };
+    },
+  };
+}
+
+const HOLD_SKILL: Button = { id: 'hold', label: 'Hold Resonance Skill', kind: 'Skill', hint: 'Held Overshock at 120 Electric Surge (60 Concerto → Apex Resonance) · Apex Resonance: Thrum of All Sounds: Aero, in the air its Plunging Attack' };
+
+/**
+ * Rover: Electro. Basic 1-4, Skill Thunderclap (press again: Basic Attack - Repel), Intro: they build Electric Surge
+ * (game data, HitTerm.special[0] ÷ 100). At 120: Skill is Overshock (team ATK +10%, → Stage 4); held, it spends 60 Concerto
+ * and enters Apex Resonance. In it, Skill is Thrum of All Sounds: Spectro 1-3, Havoc 1-3, Silencing Blade; held on the
+ * ground Thrum: Aero (into the air), then Skill: Havoc Mid-air 1-3, Aero Mid-air 1-2, Aero Plunging (held: plunge now),
+ * then Silencing Blade. Every Thrum hit triggers Thunder Bane (estimate: once per stage). The Outro ends Apex Resonance.
+ * Thunder Rage (10% a second) isn't timed.
+ */
+function roverElectroMachine(c: Character): Machine {
+  const g = genericMachine(c);
+  const R = (s: MachineState) => ({ surge: 0, apex: 0, repel: 0, thrum: 0, airThrum: 0, ...s.res });
+  const stages = [1, 2, 3, 4].map((n) => `Basic Attack Stage ${n} DMG`);
+  const ground = ['Spectro Stage 1', 'Spectro Stage 2', 'Spectro Stage 3', 'Havoc Stage 1', 'Havoc Stage 2', 'Havoc Stage 3', 'Silencing Blade'].map((x) => `Thrum of All Sounds: ${x} DMG`);
+  const air = ['Havoc Mid-air Attack Stage 1', 'Havoc Mid-air Attack Stage 2', 'Havoc Mid-air Attack Stage 3', 'Aero Mid-air Attack Stage 1', 'Aero Mid-air Attack Stage 2', 'Aero Plunging Attack'].map((x) => `Thrum of All Sounds: ${x} DMG`);
+  const SURGE = 0;
+  const hints: Record<string, string> = {
+    basic: 'Basic 1-4 (Electric Surge) · after Thunderclap: Repel',
+    skill: 'Thunderclap · Overshock at 120 Electric Surge (tapped: team ATK +10%) · Apex Resonance: Thrum of All Sounds',
+  };
+  return {
+    buttons: [...BASE_BUTTONS.map((b) => ({ ...b, hint: hints[b.id] ?? b.hint })), HOLD_SKILL],
+    exact: g.exact,
+    initial: () => ({ stage: 0, family: 'basic', form: 'normal', res: {} }),
+    swappedOut: (s) => ({ ...s, stage: 0, next: undefined, air: false, res: { ...R(s), repel: 0 } }),
+    gauges: (s) => [{ label: 'Electric Surge', value: Math.round(R(s).surge), max: 120 }],
+    press: (s, b) => {
+      const r = R(s);
+      const at = (patch: Partial<MachineState>, res: Partial<typeof r> = {}): MachineState => ({ stage: 0, family: 'basic', form: r.apex || res.apex ? 'apex' : 'normal', air: false, ...patch, res: { ...r, repel: 0, ...res } });
+      const surge = (rows: RowRef[]) => ({ surge: Math.min(120, r.surge + rows.reduce((a, x) => a + gaugeOf(c, x.skillKind, x.row, SURGE) / 100, 0)) });
+      const levels = { 'c.rove.regression': r.apex };
+      const thrum = (row: string, patch: Partial<MachineState>, res: Partial<typeof r>) => ({
+        move: { ...mk(c, 'Forte', [ref('Forte', row), ref('Forte', 'Thunder Bane DMG')], 'skill', ['skill'], { levels }), label: `Resonance Skill - ${row.replace(/ DMG$/, '')} + Thunder Bane` },
+        state: at(patch, res),
+      });
+      if (b === 'basic' && r.repel) {
+        const rows = [ref('Skill', 'Basic Attack - Repel DMG')];
+        return { move: mk(c, 'Skill', rows, 'basic', ['basic'], { levels }), state: at({}, surge(rows)) };
+      }
+      if (b === 'basic') {
+        const n = s.next !== undefined ? s.next : s.family === 'basic' ? s.stage % 4 : 0;
+        const rows = [ref('Normal', stages[n])];
+        return { move: mk(c, 'Normal', rows, 'basic', ['basic'], { levels }), state: at({ stage: n + 1 }, surge(rows)) };
+      }
+      if (b === 'hold') {
+        if (r.apex && s.air) return thrum(air[5], { air: false }, { airThrum: 0, thrum: 6 });
+        if (r.apex) return thrum('Thrum of All Sounds: Aero DMG', { air: true }, { airThrum: 0 });
+        const warn = r.surge < 120 ? `Overshock needs 120 Electric Surge (has ${Math.round(r.surge)})` : undefined;
+        return {
+          move: { ...mk(c, 'Forte', [ref('Forte', 'Overshock DMG')], 'skill', ['skill'], { warn, spendConcerto: 60, special: true, levels: { 'c.rove.regression': 1 } }), label: 'Resonance Skill - Overshock (held → Apex Resonance)' },
+          state: at({ next: 3 }, { surge: 0, apex: 1, thrum: 0 }),
+        };
+      }
+      if (b === 'skill') {
+        if (r.apex && s.air) {
+          const n = Math.min(r.airThrum, 5);
+          return thrum(air[n], n === 5 ? { air: false } : { air: true }, n === 5 ? { airThrum: 0, thrum: 6 } : { airThrum: n + 1 });
+        }
+        if (r.apex) return thrum(ground[r.thrum % 7], {}, { thrum: (r.thrum % 7) + 1 });
+        if (r.surge >= 120) return { move: { ...mk(c, 'Forte', [ref('Forte', 'Overshock DMG')], 'skill', ['skill'], { special: true, levels }), label: 'Resonance Skill - Overshock (tapped: team ATK +10%)' }, state: at({ next: 3 }, { surge: 0 }) };
+        const rows = [ref('Skill', 'Skill DMG')];
+        return { move: mk(c, 'Skill', rows, 'skill', ['skill'], { cast: true, levels }), state: { ...at({}, surge(rows)), res: { ...r, ...surge(rows), repel: 1 } } };
+      }
+      if (b === 'liberation') return { move: mk(c, 'Liberation', [ref('Liberation', 'Skill DMG')], 'liberation', ['liberation'], { cast: true, levels }), state: at({ air: !!s.air }) };
+      if (b === 'intro') {
+        const rows = [ref('Intro', 'Skill DMG')];
+        return { move: mk(c, 'Intro', rows, 'intro', ['intro'], { cast: true, levels }), state: at({}, surge(rows)) };
+      }
+      // the Outro ends Apex Resonance
+      if (b === 'outro') return { move: g.press(s, 'outro').move, state: { ...s, form: 'normal', res: { ...r, apex: 0, thrum: 0, airThrum: 0 } } };
+      const out = g.press(s, b);
+      return { move: out.move, state: b === 'echo' ? s : at({}) };
+    },
+  };
+}
+
 const MACHINES: Record<string, (c: Character, sequence?: number, modes?: Record<string, boolean | number>) => Machine> = {
+  Denia: deniaMachine, Mornye: mornyeMachine, Suoming: suomingMachine, Lily: lilyMachine, 'Rover: Electro': roverElectroMachine,
   Qingxiao: qingxiaoMachine, Hsin: hsinMachine,
   Hiyuki: hiyukiMachine, Suisui: suisuiMachine, Lucilla: lucillaMachine, Chisa: chisaMachine, Ciaccona: ciacconaMachine, Cartethyia: cartethyiaMachine,
 };

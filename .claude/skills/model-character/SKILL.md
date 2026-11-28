@@ -135,6 +135,10 @@ If the kit needed something the engine can't do, add it to Gaps below (and fix i
 - Fixed-number hits ("61,803 Havoc DMG") and multiplier formulas in text ("42% × stacks × …"): no row type yet.
 - Healing and shields: not computed.
 - Echo-type conversion ("counts as Echo Skill DMG"): not modelled per move.
+- Unison (switch without full Concerto) is in the simulator: set `res.unison`; the incoming Intro gets `UNISON_RESPONSE`.
+  Its 5 s isn't timed (kept until the switch).
+- Rows the game stores only with a resource spent (Denia's Banish Stage 2, one entry per Dark Core): `STAND_IN` in
+  `scripts/data/build.ts` takes type / Concerto / Energy from one of those entries.
 - Timed states inside a machine (Cartethyia's 12s Manifest, Chisa's Chainsaw Fever) aren't timed; the machine assumes
   the player stays inside them.
 - Moves without a damage row of their own: give the move `named: "<skill name>"` so its "<name> Concerto Regen" /

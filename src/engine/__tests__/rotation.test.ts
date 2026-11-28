@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import data from '../../data/current';
 import { defaultBuild } from '../../state/buildStore';
 import { uniformRes } from '../enemy';
+import { computeDamage } from '../damage';
 import { FROSTHEART_SKILL, genericMachine, machineFor, moveName } from '../rotation/actions';
 import { maxEnergyOf, moveResources, simulate, type RotationStep } from '../rotation/sim';
 import { DEFAULT_TIMES, FROZEN_LIBERATION_TIME } from '../rotation/timing';
@@ -534,5 +535,151 @@ describe('Qingxiao and Hsin machines (from the kit text)', () => {
   it('Hsin at S2 enters the fight with 100 Answering Heart', () => {
     expect(machineFor(char('Hsin').id, data, 1).initial().res!.answer).toBe(0);
     expect(machineFor(char('Hsin').id, data, 2).initial().res!.answer).toBe(100);
+  });
+});
+
+describe('Qingxiao team (Denia, Mornye) and Hsin teams (Suoming, Lily, Rover: Electro) machines, from the kit text', () => {
+  const builds = (names: string[], extra: Record<string, Partial<Build>> = {}) => Object.fromEntries(names.map((n) => {
+    const id = char(n).id;
+    const b = defaultBuild(id);
+    return [id, { ...b, ...extra[n], conditions: { ...b.conditions, ...extra[n]?.conditions } }];
+  }));
+  const go = (names: string[], steps: RotationStep[], extra: Record<string, Partial<Build>> = {}) => {
+    const r = simulate({ steps, freezeLiberation: true }, builds(names, extra), data);
+    const pressed = r.moves.filter((m) => m.via === 'press');
+    const res = (i: number, name: string) => r.states[i].get(char(name).id)!.res!;
+    return { r, labels: pressed.map((m) => m.move.label), pressed, res };
+  };
+  const solo = (name: string, buttons: (string | [string, number])[], seq = 0) =>
+    go([name], buttons.map((b) => (typeof b === 'string' ? { char: char(name).id, button: b } : { char: char(name).id, button: b[0], option: b[1] })), { [name]: { sequence: seq } });
+
+  it('Denia: Final Act - Stagecraft → Breakdown Form; Banish Stage 2 spends the Dark Cores (+40 Conformal Charge); Final Act - Breakdown at 100 with its Erosion Field', () => {
+    const d = solo('Denia', ['basic', 'basic', 'basic', 'basic', 'skill', 'liberation', 'basic', 'basic', 'basic', 'basic', 'skill', 'skill', 'basic', 'basic', 'basic', 'basic', 'liberation']);
+    // Void Particle from the data: Stage 1-4 = 4, 8, 9, 30 on top of 20 when entering combat; Phantom Bubble +25
+    expect(d.res(3, 'Denia').void).toBe(20 + 4 + 8 + 9 + 30);
+    expect(d.res(4, 'Denia').void).toBe(96);
+    expect(d.labels[6]).toBe('Basic Attack - Breakdown Form Stage 1');
+    // with Void Particle, Conformal Charge comes twice as fast (Stage 1: 3 → 6) and the hit gets +50%
+    expect(d.res(6, 'Denia').charge).toBe(6);
+    expect(d.pressed[6].move.levels).toEqual({ 'c.den.breakdown': 1, 'c.den.void': 1 });
+    expect(d.labels[10]).toBe('Resonance Skill - Banish - Breakdown Form Stage 1');
+    expect(d.labels[11]).toBe('Banish - Breakdown Form Stage 2 (2 Dark Cores)');
+    expect(d.pressed[11].move.levels!['c.den.cores']).toBe(2);
+    expect(d.res(11, 'Denia')).toMatchObject({ cores: 0, charge: 100 });
+    const fa = d.pressed[16];
+    expect(fa.move.label).toMatch(/Final Act - Breakdown Form \+ Erosion Field ×7/);
+    expect(fa.move.rows[1]).toEqual({ skillKind: 'Forte', row: 'Erosion Field DMG per tick', times: 7 });
+    expect(d.pressed.flatMap((m) => m.warn)).toEqual([]);
+    expect(fa.concerto).toBe(100);
+    expect(d.r.states[16].get(char('Denia').id)!.form).toBe('stage');
+  });
+
+  it('Denia: Banish Stage 2 is Liberation DMG with Concerto and Energy (build.ts stand-in), +150% multiplier per Dark Core', () => {
+    const row = char('Denia').skills.find((s) => s.kind === 'Skill')!.rows.find((x) => x.label === 'Banish - Breakdown Form Stage 2 DMG')!;
+    expect(row.hits![0]).toMatchObject({ dmgType: 'Liberation', concerto: 14.7, energy: 2.35 });
+    const id = char('Denia').id;
+    const zone = (cores: number) => computeDamage({ ...defaultBuild(id), conditions: { 'c.den.cores': cores } }, data, { only: { skillKind: 'Skill', row: 'Banish - Breakdown Form Stage 2 DMG' } }).hits[0].zones.multBonus;
+    expect(zone(1)).toBe(150);
+    expect(zone(3)).toBe(450);
+  });
+
+  it('Denia S3: 5 Dark Cores and 100 Void Particle to start; Final Act - Breakdown Form restores 30 Concerto', () => {
+    expect(machineFor(char('Denia').id, data, 3).initial().res).toMatchObject({ cores: 5, void: 100 });
+    const d = solo('Denia', ['liberation', 'basic', 'basic', 'basic', 'basic', 'skill', 'skill', 'liberation'], 3);
+    expect(d.pressed[7].move.concerto).toBe(30);
+  });
+
+  it('Mornye: Basic 1-4 → Geopotential Shift + Syntony Field → Wide Field Observation Mode; Stage 3 +20 Concerto once; Inversion at 100 Relative Momentum', () => {
+    const m = solo('Mornye', ['basic', 'basic', 'basic', 'basic', 'heavy', 'basic', 'basic', 'basic', 'skill', 'heavy', 'basic', 'basic', 'basic', 'liberation']);
+    expect(m.labels[4]).toBe('Heavy Attack - Geopotential Shift + Syntony Field');
+    expect(m.labels[5]).toBe('Basic Attack - Wide Field Observation Mode Stage 1');
+    expect(m.pressed[7].move.concerto).toBe(20);
+    expect(m.pressed[12].move.concerto).toBeUndefined(); // once per mode
+    expect(m.labels[9]).toBe('Heavy Attack - Inversion');
+    expect(m.pressed.flatMap((x) => x.warn)).toEqual([]);
+  });
+
+  it('Mornye: Expectation Error deals no damage unless parried (Optimal Solution); her Intro enters Wide Field Observation Mode with a Syntony Field and +20 Concerto', () => {
+    const m = solo('Mornye', ['skill', ['skill', 1], 'intro', 'basic']);
+    expect(m.labels[0]).toBe('Resonance Skill - Expectation Error');
+    expect(m.pressed[0].damage).toBe(0);
+    expect(m.labels[1]).toBe('Resonance Skill - Optimal Solution');
+    expect(m.pressed[2].move.rows.map((x) => x.row)).toEqual(['Skill DMG', 'Syntony Field DMG']);
+    expect(m.pressed[2].move.concerto).toBe(20);
+    expect(m.labels[3]).toBe('Basic Attack - Wide Field Observation Mode Stage 1');
+  });
+
+  it('Suoming: 800 Delusion → Sealed Delusion (Deep Mind) → Unforsaken Mind → Engraved Heart (+40 Concerto, Awakened Mind)', () => {
+    const s = solo('Suoming', ['basic', 'basic', 'basic', 'basic', 'basic', 'basic', 'skill', 'basic', 'basic', 'basic', 'basic', 'heavy', 'heavy', 'liberation', 'skill', 'basic']);
+    // Delusion from the data: Stage 1-3 = 120, 160, 180
+    expect(s.res(2, 'Suoming').delusion).toBe(460);
+    expect(s.labels[6]).toBe('Resonance Skill - Furled Canopy: Sealed Delusion');
+    expect(s.labels[7]).toBe('Basic Attack - Unfurled Canopy Stage 1');
+    expect(s.labels[11]).toBe('Basic Attack - Unfurled Canopy Stage 1-2 (held)'); // held from the start
+    expect(s.labels[12]).toBe('Basic Attack - Unfurled Canopy: Whirling Thunder Stage 1'); // held after Stage 2
+    expect(s.res(13, 'Suoming').unison).toBe(1);
+    expect(s.labels[14]).toBe('Resonance Skill - Unfurled Canopy: Unforsaken Mind');
+    expect(s.labels[15]).toBe('Basic Attack - Umbral Canopy: Engraved Heart');
+    expect(moveResources(char('Suoming'), s.pressed[15].move).concerto).toBeCloseTo(40); // its Concerto Regen row
+    expect(s.r.states[15].get(char('Suoming').id)!.form).toBe('awake');
+  });
+
+  it("Unison: Suoming switches out after her Liberation without full Concerto: her Outro (+ Thunder Crests) and Hsin's Manifold Unison Intro; she keeps her Concerto", () => {
+    const S = char('Suoming').id, H = char('Hsin').id;
+    const steps: RotationStep[] = [...['intro', 'liberation'].map((button) => ({ char: S, button })), { char: H, button: 'basic' }];
+    const t = go(['Suoming', 'Hsin', 'Lily'], steps, { Hsin: { conditions: { 'c.hsin.mode': 1 } } });
+    const swap = t.r.moves.filter((m) => m.via === 'swap');
+    expect(swap.map((m) => m.move.label)).toEqual(['Outro Skill - Canopy Rumble + Thunder Crest ×6', 'Intro Skill - Answering Form: Manifold Unison']);
+    expect(swap[0].warn).toEqual([]);
+    const before = t.pressed[1].concerto;
+    expect(before).toBeLessThan(100);
+    expect(swap[0].concerto).toBe(before);
+    expect(t.r.states[2].get(S)!.res!.unison).toBe(0);
+    // Hsin's Unison Response leaves her Source Intent: her next Intro without one is Manifold Unison too
+    expect(t.r.states[2].get(H)!.res!.intent).toBe(1);
+  });
+
+  it('Suoming: Rift Cleaver with Unison is Seal Master: spends Unison and 20 Concerto; Unfurled Canopy +5 Concerto, Stage 4 → Stage 2', () => {
+    const s = solo('Suoming', ['intro', 'liberation', 'skill', 'basic', 'basic', 'basic']);
+    expect(s.pressed[2].move.spendConcerto).toBe(20);
+    expect(s.res(2, 'Suoming')).toMatchObject({ unison: 0, seal: 1 });
+    expect(s.labels[3]).toBe('Basic Attack - Unfurled Canopy Stage 3'); // Rift Cleaver in Deep Mind → Stage 3
+    expect(s.labels[5]).toBe('Basic Attack - Unfurled Canopy Stage 2'); // Stage 4 → Stage 2
+    expect(s.pressed[3].move.concerto).toBe(5);
+    expect(s.pressed[3].move.levels).toEqual({ 'c.suo.seal': 1, 'c.suo.sealcd': 1, 'c.suo.s6cd': 1 });
+  });
+
+  it('Lily: Basic 1-4 + Nightmare Blend fill Dream Perfume → Woven Phantasm + its End; Liberation, then Eternal Bloom', () => {
+    const l = solo('Lily', ['basic', 'basic', 'basic', 'basic', 'skill', 'heavy', 'liberation', 'intro', 'basic']);
+    expect(l.res(4, 'Lily').perfume).toBe(300); // 49 + 88 + 0 + 112 + 130, capped
+    expect(l.labels[5]).toBe("Heavy Attack - Woven Phantasm + Phantasm's End");
+    expect(l.pressed[5].move.concerto).toBe(55);
+    expect(l.pressed[6].concerto).toBe(100);
+    expect(l.labels[7]).toBe('Intro Skill - Eternal Bloom');
+    expect(l.labels[8]).toBe('Basic Attack Stage 3');
+    expect(l.pressed.flatMap((x) => x.warn)).toEqual([]);
+  });
+
+  it('Rover: Electro: Electric Surge from the data (÷100) → held Overshock spends 60 Concerto for Apex Resonance; Thrum of All Sounds + Thunder Bane; the Outro ends it', () => {
+    const basics = ['basic', 'basic', 'basic', 'basic', 'skill', 'basic'];
+    const r = solo('Rover: Electro', [...basics, ...basics, 'basic', 'basic', 'basic', 'hold', 'skill', 'hold', 'skill', 'hold', 'skill']);
+    expect(r.res(0, 'Rover: Electro').surge).toBeCloseTo(6.12);
+    expect(r.labels[5]).toBe('Basic Attack - Repel');
+    expect(r.labels[15]).toBe('Resonance Skill - Overshock (held → Apex Resonance)');
+    expect(r.pressed[15].warn).toEqual([]);
+    expect(r.pressed[15].concerto).toBeLessThan(r.pressed[14].concerto);
+    expect(r.labels[16]).toBe('Resonance Skill - Thrum of All Sounds: Spectro Stage 1 + Thunder Bane');
+    expect(r.labels[17]).toMatch(/Thrum of All Sounds: Aero \+/);
+    expect(r.labels[18]).toMatch(/Havoc Mid-air Attack Stage 1/);
+    expect(r.labels[19]).toMatch(/Aero Plunging Attack/);
+    expect(r.labels[20]).toMatch(/Silencing Blade/);
+    expect(r.pressed[16].move.levels).toEqual({ 'c.rove.regression': 1 });
+    const m = machineFor(char('Rover: Electro').id, data);
+    expect(m.press(r.r.states[20].get(char('Rover: Electro').id)!, 'outro').state.res!.apex).toBe(0);
+  });
+
+  it('Rover: Electro: a held Overshock without 120 Electric Surge and 60 Concerto warns', () => {
+    const r = solo('Rover: Electro', ['hold']);
+    expect(r.pressed[0].warn).toEqual(expect.arrayContaining(['Overshock needs 120 Electric Surge (has 0)', 'Not enough Concerto (0 / 60)']));
   });
 });
