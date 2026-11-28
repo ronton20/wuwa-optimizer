@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import data from '../../data/current';
 import type { StatKey } from '../../data/types';
 import { collectEffects, resolveEffects } from '../effects';
-import { computeStats } from '../stats';
+import { computeStats } from '../damage/stats';
 import { BUILDS } from './builds';
 
 /**

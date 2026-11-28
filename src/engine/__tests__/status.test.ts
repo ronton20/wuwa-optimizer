@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import data from '../../data/current';
 import { defaultBuild } from '../../state/buildStore';
-import { defMultiplier } from '../enemy';
-import { statusDamage } from '../negative';
-import { STATUS_ROWS, type Move, type RowRef } from '../rotation/actions';
+import { defMultiplier } from '../damage/enemy';
+import { statusDamage } from '../damage/negativeStatus';
+import { type Move, type RowRef } from '../rotation/machine';
+import { STATUS_ROWS } from '../resonators';
 import { statusTracker } from '../rotation/status';
 import type { Build } from '../types';
 

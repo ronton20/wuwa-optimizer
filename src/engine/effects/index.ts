@@ -1,7 +1,7 @@
 import type { Character, GameData, Sonata } from '../../data/types';
 import type { ActiveEffect, Build, Effect, Teammate } from '../types';
-import { characterEffects, KITS } from './characters';
-import { TEAM_ECHOES, TEAM_KITS, TEAM_SETS, TEAM_WEAPONS, echoBaseName } from './team';
+import { characterEffects, KITS, TEAM_KITS } from '../resonators';
+import { TEAM_ECHOES, TEAM_SETS, TEAM_WEAPONS, echoBaseName } from './teammateGear';
 import { mainEchoEffects, sonataEffects } from './echoes';
 import { weaponEffects } from './weapons';
 

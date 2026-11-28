@@ -1,9 +1,10 @@
 import type { Character, GameData, NegativeStatus, Skill, SkillKind } from '../../data/types';
-import { computeDamage, ECHO_ROW, echoSkill, matches, type HitContext } from '../damage';
+import { computeDamage, ECHO_ROW, echoSkill, matches, type HitContext } from '../damage/damage';
 import { collectEffects, inMode, resolveEffects } from '../effects';
 import type { ActiveEffect, Build, Effect } from '../types';
-import { machineFor, skillOfRow, UNISON_RESPONSE, type GameEvent, type Machine, type MachineState, type Move, type RowRef } from './actions';
-import { statusDamage, statusRow } from '../negative';
+import { skillOfRow, UNISON_RESPONSE, type GameEvent, type Machine, type MachineState, type Move, type RowRef } from './machine';
+import { machineFor } from './machineFor';
+import { statusDamage, statusRow } from '../damage/negativeStatus';
 import { SNOW_RUST_BITE, statusTracker, type ChafeInfo, type StatusHit } from './status';
 import { actionTime, characterOf, timedRule, weaponConcerto, type TimedRule } from './timing';
 

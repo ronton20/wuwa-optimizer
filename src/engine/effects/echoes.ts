@@ -34,7 +34,7 @@ const SET_CONDITIONAL: Record<string, Record<number, SetDef[]>> = {
   'Tidebreaking Courage': { 5: [
     { id: 's.tide.5', text: 'ATK +15%', mods: [{ key: 'atkPct', value: 15 }] },
     { id: 's.tide.5.er', text: 'Energy Regen at 250% or more: All-Attribute DMG +30%',
-      mods: [{ key: 'dmgAll', value: 0, fromStat: { stat: 'energyRegen', over: 249.99, per: 3000, max: 30 } }], appliesTo: { rows: /./, label: 'all hits, from 250% Energy Regen' } },
+      mods: [{ key: 'dmgAll', value: 0, fromStat: { stat: 'energyRegen', over: 249.99, per: 3000, max: 30 } }], appliesTo: { label: 'all hits, from 250% Energy Regen' } },
   ] },
   'Gusts of Welkin': { 5: [{ id: 's.welkin.5', text: 'Inflicting Aero Erosion: Aero DMG +30% (15% team + 15% self)', condition: tog('Inflicted Aero Erosion'), mods: [{ key: 'dmgAero', value: 30 }] }] },
   'Windward Pilgrimage': { 5: [{ id: 's.windward.5', text: 'Hitting a target with Aero Erosion: Crit. Rate +10%, Aero DMG +30%', condition: tog('Target has Aero Erosion'), mods: [{ key: 'critRate', value: 10 }, { key: 'dmgAero', value: 30 }] }] },

@@ -35,22 +35,33 @@ The snapshot is generated, never edited by hand (`scripts/data/build.ts` makes i
 Go sentence by sentence through every skill, inherent and sequence and sort each effect into one bucket. Keep
 this list; it becomes the test plan and the NOT_MODELLED entries.
 
+**No free text for terms.** Everything that names something is a constant: stats `Stat.CritDmg`, formula zones
+`Mod.Amplify` / `Mod.MultBonus` / `Mod.ResShred`, `SkillKind`, `Element`, `DmgType`, `NegativeStatus`, `Group`,
+`Action` (src/engine/enums.ts); the Resonator's own rows, sequences, inherents, skill names and Resonance Modes
+(`Skill.X` damage lines in skills.ts; `Sequence.S2`, `Inherent.X`, `Forte.X`, `ResonanceMode.X` in enums.ts; both
+generated from the data); conditions `toggle('…')` / `stacks('…', max)` (resonators/define.ts).
+Only `text`, condition labels and `label` (what the screen shows) and `id` (the permanent key saved builds store
+toggles under: never rename one) are strings. A sub-term the data doesn't name ("Forte · Void Particle") is added to
+the matching group in enums.ts by hand.
+
 | What the text says | Where it goes |
 | --- | --- |
-| stat or DMG Bonus up (ATK%, Crit, Element DMG, Basic DMG…) | `KITS` effect, `mods` with a StatKey |
-| "DMG Amplified" / "takes X% more DMG" / "DMG Deepen" | `amplify` |
-| "multiplier increased by X%" | `multBonus` (with `appliesTo.rows`) |
-| "ignores X% DEF" / "RES reduced" / "ignores X% RES" | `defIgnore` / `resShred` |
-| buff only for some hits | `appliesTo`: `rows` (regex on exact row labels), `skillKinds`, `dmgTypes`, `element` |
-| conditional ("After casting…", "When X is inflicted…") | `condition` toggle; label in the game's words so `timing.ts` and `mechanics.ts` can read it |
-| per stack | `condition` stacks + `byStacks` if not linear; shared counter = shared `key` |
+| stat or DMG Bonus up (ATK%, Crit, Element DMG, Basic DMG…) for all their hits | buffs.ts effect, `mods: [{ key: Stat.X, value }]` |
+| a buff for one or a few skill lines ("X multiplier +Y%", "X Crit. DMG +Y%") | that line's `upgrades` in skills.ts (`upgrade({...})` const when several lines share it) |
+| a sequence / inherent / situation changes a line's resources, Concerto, Energy or stacks | that line's `changes` (`seq` and/or `when: When.X`, `source`); the machine reads them via `atSequence` / `gainOf(line, R, when)` / `mk(..., when)` |
+| "DMG Amplified" / "takes X% more DMG" / "DMG Deepen" | `Mod.Amplify` |
+| "multiplier increased by X%" | `Mod.MultBonus`, as an upgrade on the lines it names |
+| "ignores X% DEF" / "RES reduced" / "ignores X% RES" | `Stat.DefIgnore` / `Mod.ResShred` |
+| buff only for some hits | `appliesTo`: `rows: [Skill.X, …]` (exact lines), `skillKinds`, `dmgTypes`, `element` |
+| conditional ("After casting…", "When X is inflicted…") | `condition: toggle('…')`; label in the game's words so `timing.ts` and `mechanics.ts` can read it |
+| per stack | `condition: stacks('…', max)` + `byStacks` if not linear; shared counter = `{ key: '<id>' }` |
 | raises a limit (S2 "stack limit +3") | `raisesMax` |
 | scales off another stat ("0.5% Crit per 1% ER over 100%") | `fromStat` |
 | Resonance Mode / stance picker | `mode(...)` helper (see `HSIN_FLARE`) |
-| buffs the team / next Resonator / Outro | `TEAM_KITS` (`src/engine/effects/team.ts`), or `team: true` on a sequence effect |
+| buffs the team / next Resonator / Outro | team.ts, or `team: true` on a buffs.ts sequence effect |
 | buff only for one teammate | `onlyFor` |
 | a move changes what a button does, resources, stances | rotation machine (step 5) |
-| a move inflicts N stacks of a Negative Status | `STATUS_ROWS` in `rotation/actions.ts` (sequence / mode aware) |
+| a move inflicts N stacks of a Negative Status | the line's `inflicts` (skills.ts; `mode`; a sequence's extra stacks are a `changes` entry) |
 | "X DMG is Amplified" for a Negative Status | effect with `appliesTo: { statuses: [...] }` (counts only on that status's hits) |
 | a hit stated only in the text ("dealing … equal to X% of ATK") | nothing: `scripts/data/textHits.ts` adds it as a row at `npm run data:build`; check it in the build output |
 | something the engine can't express | `NOT_MODELLED` / `TEAM_NOT_MODELLED`, in plain words |
@@ -64,21 +75,35 @@ Rules:
 - Defaults: a buff the Resonator gets in its normal rotation defaults on; a buff that needs a teammate or an
   unusual setup defaults off.
 - Element / Negative Status mechanics the kit inflicts must read right in `guessMechanics` (the dump prints it).
-  If the guess is wrong, fix the regex in `src/engine/mechanics.ts`, not the kit.
+  If the guess is wrong, fix the regex in `src/engine/effects/mechanics.ts`, not the kit.
 
 ## 3. Write the kit
 
-`src/engine/effects/characters.ts`: add the `KITS` entry (keep the order of the inventory), add the name to
-`UNVERIFIED`, and add `NOT_MODELLED` lines. `src/engine/effects/team.ts`: `TEAM_KITS` (and `TEAM_NOT_MODELLED`).
-Copy the shape of a close existing kit (supports: Shorekeeper, Lily; Negative Status: Cartethyia, Chisa; stance
-characters: Hiyuki, Galbrena).
+Everything goes in the Resonator's folder, `src/engine/resonators/<name>/`. `npm run new-resonator -- "<Name>"`
+creates it (enums.ts and skills.ts generated from the game data, the card, an empty buffs.ts) and lists it in `resonators/index.ts`.
+`resonators/_template/` is the worked example of every file; its comments say what each field is.
+- `enums.ts`: check the generated names; add the kit's own sub-terms (a Forte effect, a Resonance Mode via
+  `modes(...)`) to the matching group.
+- `buffs.ts`: general buffs (all their hits, or the team), in the order of the inventory; one field group per line
+  (`seq, id, group, source` / `text` / `condition` / `mods` / `appliesTo`).
+- `upgrades` on skills.ts lines: buffs for those lines alone; the Skills tab shows each line's multiplier with them.
+- `team.ts` (copy the template's): what they give the on-field Resonator; wire `team` on the card.
+- `skills.ts`: generated; add per line what the text gives (`gains` / `spends`, `concerto`, `inflicts`, `icon`) and
+  `changes` (with source) for what a sequence, inherent or situation adds. Situations are `When` in enums.ts. No
+  numbers in the machine: it only says which situation it's in.
+- `resources.ts` (copy the template's): their resources.
+- `index.ts` (the card): `verified: false`, `notModelled` / `teamNotModelled` lines.
+- `machine.ts`: step 5. Times: skill `model-character-timings`, only once there's a recording.
+Copy the shape of a close existing Resonator (supports: shorekeeper, lily; Negative Status: cartethyia, chisa;
+stances: hiyuki, galbrena; Resonance Modes: hsin, denia).
 
 ## 4. Concerto, Energy and the kit's own gauges
 
 Each hit's gain on the Resonator's own gauge (Frostheart, Ring of Chainsaw, …) is in the data: `HitTerm.special`
 (damage.json SpecialEnergy1..5; the dump prints them per term). Find which slot is which gauge by matching the kit
-text, then read it with `gaugeOf(c, kind, row, slot)`. Only gains the text gives per cast ("restores 200 Dedication",
-"+40 Ring of Chainsaw") or that the data lacks (Cartethyia's Conviction) are typed in, as a named constant saying so.
+text, and give that resource `dataSlot` in resources.ts. Only gains the text gives per cast ("restores 200 Dedication",
+"+40 Ring of Chainsaw") or that the data lacks (Cartethyia's Conviction) are typed in, on the line (`gains`), with a
+comment saying where the number came from.
 
 
 The sim takes Concerto/Energy per hit from the data, "X Concerto Regen" rows and "Resonance Cost". After the
@@ -102,7 +127,7 @@ Add to `src/engine/__tests__/kits.test.ts` (kit) and `rotation.test.ts` (machine
 - each mode / stack / raisesMax / sequence that changes something;
 - the machine through a realistic rotation: rows, resources, warnings at each point;
 - a full-rotation Concerto / Energy check.
-The existing tests also check: every `rows` regex matches a real row, team kits name real Resonators, the
+The existing tests also check: every skill line and every kit row is one of the Resonator's damage rows, every line's `data` matches the game data, team kits name real Resonators, the
 default build gives finite damage.
 
 ```bash
@@ -128,7 +153,7 @@ If the kit needed something the engine can't do, add it to Gaps below (and fix i
 ## Gaps the engine has (update as they're fixed)
 
 - Negative Status damage is simulated in rotations only (`rotation/status.ts`, numbers from the game's buff data,
-  `engine/negative.ts`). Havoc Bane's DEF −2%/stack is a Chisa kit stack effect (`c.chisa.bane`; other appliers should share its key). Not yet: stack-limit raises other than Suisui's
+  `engine/damage/negativeStatus.ts`). Havoc Bane's DEF −2%/stack is a Chisa kit stack effect (`c.chisa.bane`; other appliers should share its key). Not yet: stack-limit raises other than Suisui's
   Landscape, moves that fill stacks to the limit or trigger a status hit directly (Hsin, Cartethyia S2), the
   base factor is unconfirmed (`NEGATIVE_STATUS_FACTOR`).
 - Tune Rupture / Tune Strain / Tune Break damage and Tune Break Boost: not modelled.

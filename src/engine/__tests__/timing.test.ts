@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import data from '../../data/current';
-import { machineFor } from '../rotation/actions';
-import { RECORDED_TIMES } from '../rotation/recordedTimes';
+import { machineFor } from '../rotation/machineFor';
+import { RECORDED_TIMES } from '../resonators';
 import { actionTime, DEFAULT_TIMES, FROZEN_LIBERATION_TIME } from '../rotation/timing';
 
 describe('action times', () => {

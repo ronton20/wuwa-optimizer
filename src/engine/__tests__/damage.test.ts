@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import data from '../../data/current';
-import { computeDamage } from '../damage';
-import { defMultiplier, resMultiplier, uniformRes } from '../enemy';
+import { computeDamage } from '../damage/damage';
+import { defMultiplier, resMultiplier, uniformRes } from '../damage/enemy';
 const DEFAULT_ENEMY = { level: 100, res: uniformRes(10) }; // Tower of Adversity reference target
 import type { Effect } from '../types';
 import { BUILDS } from './builds';

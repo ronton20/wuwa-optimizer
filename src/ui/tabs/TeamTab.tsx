@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import data from '../../data/current';
-import { TEAM_ECHOES, TEAM_NOT_MODELLED, TEAM_SETS, echoBaseName, inMode, modeChoice, signatureOf, teammateEffects, teammateView } from '../../engine';
+import { TEAM_ECHOES, TEAM_SETS, echoBaseName, inMode, modeChoice, teammateEffects, teammateView } from '../../engine';
+import { TEAM_NOT_MODELLED, signatureOf } from '../../engine/resonators';
 import type { Character } from '../../data/types';
 import { IconSelect, type SelectOption } from '../components/IconSelect';
 import type { ModKey, Teammate } from '../../engine/types';

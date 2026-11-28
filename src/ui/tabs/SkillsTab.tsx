@@ -6,6 +6,8 @@ import { useBuild, useBuilds } from '../../state/buildStore';
 import { LevelSlider, RichText, Toggle } from '../components/kit';
 import { img } from '../theme';
 import { SKILL_LABEL, STAT_LABEL, ui } from '../../strings/en';
+import { lineNotes, scaledMultiplier } from '../skillLineNotes';
+import type { Build } from '../../engine/types';
 
 /**
  * In-game Forte layout: five columns (Normal, Skill, Forte, Liberation, Intro).
@@ -139,7 +141,7 @@ export function SkillsTab({ characterId }: { characterId: number }) {
                 <Toggle on={nodeOn(sel.node)} onChange={(v) => setNode(sel.node, v)} label={statText(sel.node)} />
               </div>
             ) : (
-              <SkillDetail skill={sel.skill} level={LEVELED.includes(sel.skill.kind) ? level(sel.skill.kind) : null} onLevel={(v) => setLevel(sel.skill.kind, v)}
+              <SkillDetail build={build} characterName={c.name} skill={sel.skill} level={LEVELED.includes(sel.skill.kind) ? level(sel.skill.kind) : null} onLevel={(v) => setLevel(sel.skill.kind, v)}
                 toggle={sel.skill.kind === 'Inherent' && sel.skill.treeIndex ? { on: isOn(sel.skill.treeIndex), set: (v) => setOn(sel.skill.treeIndex!, v) } : undefined} />
             )}
           </motion.div>
@@ -181,7 +183,7 @@ function NodeButton({ label, icon, on, selected, onClick, inherent }: { label: s
   );
 }
 
-function SkillDetail({ skill, level, onLevel, toggle }: { skill: Skill; level: number | null; onLevel: (v: number) => void; toggle?: { on: boolean; set: (v: boolean) => void } }) {
+function SkillDetail({ build, characterName, skill, level, onLevel, toggle }: { build: Build; characterName: string; skill: Skill; level: number | null; onLevel: (v: number) => void; toggle?: { on: boolean; set: (v: boolean) => void } }) {
   const lv = level ?? 10;
   const [view, setView] = useState<'details' | 'description'>(skill.rows.length ? 'details' : 'description');
   return (
@@ -215,15 +217,34 @@ function SkillDetail({ skill, level, onLevel, toggle }: { skill: Skill; level: n
       {view === 'details' ? (
         <table className="w-full text-sm">
           <tbody>
-            {skill.rows.map((r, i) => (
-              <tr key={i} className="border-t border-white/5">
-                <td className={`py-1.5 pr-3 ${r.hits ? 'text-ink' : 'text-muted'}`}>
-                  {r.label}
-                  {r.fromText && <span className="ml-2 text-xs text-muted" title={ui.fromTextHint}>{ui.fromText(r.seq)}</span>}
-                </td>
-                <td className="tabular py-1.5 text-right text-gold-soft">{r.values[lv - 1] ?? r.values.at(-1)}</td>
-              </tr>
-            ))}
+            {skill.rows.map((r, i) => {
+              const value = r.values[lv - 1] ?? r.values.at(-1) ?? '';
+              // its sequence / inherent upgrades and the changes to its numbers, with their source (skills.ts)
+              const { notes, factor } = r.hits ? lineNotes(build, characterName, skill.kind, r.label) : { notes: [], factor: 1 };
+              return (
+                <tr key={i} className="border-t border-white/5 align-top">
+                  <td className={`py-1.5 pr-3 ${r.hits ? 'text-ink' : 'text-muted'}`}>
+                    {r.label}
+                    {r.fromText && <span className="ml-2 text-xs text-muted" title={ui.fromTextHint}>{ui.fromText(r.seq)}</span>}
+                    {notes.length > 0 && (
+                      <ul className="mt-0.5 space-y-0.5 text-xs">
+                        {notes.map((n, k) => (
+                          <li key={k} className={n.active ? 'text-ink/70' : 'text-muted/60 line-through'} title={n.active ? undefined : ui.lineNotReached}>{n.text}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </td>
+                  <td className="tabular py-1.5 text-right text-gold-soft">
+                    {factor !== 1 ? (
+                      <>
+                        <div>{scaledMultiplier(value, factor)}</div>
+                        <div className="text-xs text-muted">{ui.lineWithUpgrades(value)}</div>
+                      </>
+                    ) : value}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       ) : (

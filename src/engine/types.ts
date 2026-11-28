@@ -1,4 +1,5 @@
 import type { DmgType, Element, NegativeStatus, SkillKind, StatKey } from '../data/types';
+import type { Attack } from './enums';
 
 // ---------------------------------------------------------------- build (what the user sets)
 
@@ -68,14 +69,19 @@ export interface Mod {
   fromStat?: { stat: StatKey; over: number; per: number; max: number };
 }
 
+/** One damage row of a skill: its skill kind and exact Skill Detail label ("Foreclaiming: Inward Vision DMG"). */
+export interface RowId { kind: SkillKind; label: string }
+
 /** Which hits a mod is limited to. All given fields must match. */
 export interface HitFilter {
   element?: Element;
   dmgTypes?: DmgType[];
   skillKinds?: SkillKind[];
-  /** regex tested against the in-game Skill Detail row label */
-  rows?: RegExp;
-  /** plain-words name of what `rows` matches, shown in the Buffs tab */
+  /** rows whose label names this kind of attack (any Resonator: a weapon's "Dodge Counter DMG") */
+  attacks?: Attack[];
+  /** exactly these damage rows (each Resonator's `Row` constants in resonators/<name>/enums.ts) */
+  rows?: RowId[];
+  /** plain-words name of what `rows` covers, shown in the Buffs tab (default: the rows' names) */
   label?: string;
   /** Negative Status damage ("Glacio Chafe DMG is Amplified"); such an effect reaches only that status's hits */
   statuses?: NegativeStatus[];

@@ -3,7 +3,7 @@ import { teammateView } from '../engine/effects';
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from 'lz-string';
 import type { GameData, SkillKind, StatKey } from '../data/types';
 import type { Build, EchoPiece, ModKey, Teammate } from '../engine/types';
-import { uniformRes } from '../engine/enemy';
+import { uniformRes } from '../engine/damage/enemy';
 
 /**
  * Build <-> short URL code. The build is packed into positional arrays (ids and numbers, no key names),

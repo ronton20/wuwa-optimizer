@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import data from '../../data/current';
 import { defaultBuild } from '../../state/buildStore';
-import { uniformRes } from '../enemy';
-import { computeDamage } from '../damage';
-import { FROSTHEART_SKILL, genericMachine, machineFor, moveName } from '../rotation/actions';
+import { uniformRes } from '../damage/enemy';
+import { computeDamage } from '../damage/damage';
+import { genericMachine, moveName } from '../rotation/machine';
+import { gainOf } from '../resonators/define';
+import { Skill as HiyukiSkill } from '../resonators/hiyuki/skills';
+import { Resource as HiyukiResource } from '../resonators/hiyuki/resources';
+const FROSTHEART_SKILL = gainOf(HiyukiSkill.FrostblightJadeCleave, HiyukiResource.Frostheart);
+import { machineFor } from '../rotation/machineFor';
 import { maxEnergyOf, moveResources, simulate, type RotationStep } from '../rotation/sim';
 import { DEFAULT_TIMES, FROZEN_LIBERATION_TIME } from '../rotation/timing';
 import { SNOW_RUST_BITE } from '../rotation/status';
-import { RECORDED_TIMES } from '../rotation/recordedTimes';
 import type { Build, Teammate } from '../types';
 
 const char = (name: string) => data.characters.find((c) => c.name === name)!;
@@ -144,7 +148,7 @@ describe('rotation simulation', () => {
     const steps = press(H, 'heavy', 'liberation');
     const normal = simulate({ steps }, team(), data);
     const frozen = simulate({ steps, freezeLiberation: true }, team(), data);
-    expect(normal.time - frozen.time).toBeCloseTo(RECORDED_TIMES.Hiyuki.moves!['Resonance Liberation - Foreclaiming: Inward Vision'] - FROZEN_LIBERATION_TIME);
+    expect(normal.time - frozen.time).toBeCloseTo(HiyukiSkill.ForeclaimingInwardVision.seconds! - FROZEN_LIBERATION_TIME);
     expect(frozen.total).toBeCloseTo(normal.total);
   });
 
@@ -568,7 +572,7 @@ describe('Qingxiao team (Denia, Mornye) and Hsin teams (Suoming, Lily, Rover: El
     expect(d.res(11, 'Denia')).toMatchObject({ cores: 0, charge: 100 });
     const fa = d.pressed[16];
     expect(fa.move.label).toMatch(/Final Act - Breakdown Form \+ Erosion Field ×7/);
-    expect(fa.move.rows[1]).toEqual({ skillKind: 'Forte', row: 'Erosion Field DMG per tick', times: 7 });
+    expect(fa.move.rows[1]).toMatchObject({ skillKind: 'Forte', row: 'Erosion Field DMG per tick', times: 7 });
     expect(d.pressed.flatMap((m) => m.warn)).toEqual([]);
     expect(fa.concerto).toBe(100);
     expect(d.r.states[16].get(char('Denia').id)!.form).toBe('stage');

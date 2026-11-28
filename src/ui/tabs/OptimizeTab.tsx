@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import data from '../../data/current';
 import type { SkillKind, StatKey } from '../../data/types';
 import { computeDamage, rollValues } from '../../engine';
-import { MECHANICS, teamMechanics, type Mechanic } from '../../engine/mechanics';
-import { applyCandidate, type Candidate, type OptimizeOptions, type OptimizeResult, type OptimizeTarget } from '../../engine/optimizer';
+import { MECHANICS, teamMechanics, type Mechanic } from '../../engine/effects/mechanics';
+import { applyCandidate, type Candidate, type OptimizeOptions, type OptimizeResult, type OptimizeTarget } from '../../engine/optimizer/optimizer';
 import { useBuild, useBuilds } from '../../state/buildStore';
 import { useSettings } from '../../state/settings';
 import { SKILL_LABEL, STAT_LABEL } from '../../strings/en';
@@ -54,7 +54,7 @@ export function OptimizeTab({ characterId }: { characterId: number }) {
   const run = () => {
     if (!target) return;
     worker.current?.terminate();
-    const w = new Worker(new URL('../../engine/optimizer.worker.ts', import.meta.url), { type: 'module' });
+    const w = new Worker(new URL('../../engine/optimizer/optimizer.worker.ts', import.meta.url), { type: 'module' });
     worker.current = w;
     const opts: OptimizeOptions = { target, metric: focus, weapons, otherRank, sets, can };
     setProgress(0); setResult(null); setApplied(null);

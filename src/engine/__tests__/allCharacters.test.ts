@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import data from '../../data/current';
-import { computeDamage } from '../damage';
+import { computeDamage } from '../damage/damage';
 import { defaultBuild } from '../../state/buildStore';
-import { machineFor } from '../rotation/actions';
+import { machineFor } from '../rotation/machineFor';
 import { simulate } from '../rotation/sim';
 
 describe('every Resonator', () => {

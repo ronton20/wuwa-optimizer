@@ -1,7 +1,8 @@
 import type { GameData, NegativeStatus } from '../../data/types';
 import { modeChoice } from '../effects';
 import type { Build } from '../types';
-import { STATUS_ROWS, type Move } from './actions';
+import { type Move } from './machine';
+import { STATUS_ROWS } from '../resonators';
 
 /**
  * Negative Statuses on the target, and their damage (numbers: data.negativeStatus, from the game's buff data;
@@ -137,8 +138,8 @@ export function statusTracker(team: number[], builds: Record<number, Build | und
     const apps: { s: NegativeStatus; n: number; by: number }[] = [];
     const b = builds[char];
     for (const r of move.rows) {
-      const i = table[`${r.skillKind}|${r.row}`] ?? table[r.row];
-      if (!i || (i.mode && (!b || modeChoice(i.mode[0], b.conditions) !== i.mode[1]))) continue;
+      const i = table[`${r.skillKind}|${r.row}`];
+      if (!i || (i.mode && (!b || modeChoice(i.mode.key, b.conditions) !== i.mode.is))) continue;
       const n = (i.fromSeq && (b?.sequence ?? 0) >= i.fromSeq[0] ? i.fromSeq[1] : i.stacks) * (r.times ?? 1);
       if (n > 0) apps.push({ s: i.status === 'Glacio Chafe' ? glacio : i.status, n, by: char });
     }

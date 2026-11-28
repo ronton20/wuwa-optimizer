@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import data from '../../data/current';
-import { HAS_SET_DEFINITIONS, SET_NO_SELF_EFFECT, sonataEffects } from '../effects/echoes';
+import { HAS_SET_DEFINITIONS, SET_NO_SELF_EFFECT, sonataEffects, HAS_MAIN_ECHO_DEFINITIONS, MAIN_ECHO_NO_SELF } from '../effects/echoes';
 
 describe('set bonuses', () => {
   it('every set is written out (or known to only help teammates)', () => {
@@ -19,7 +19,6 @@ describe('set bonuses', () => {
   });
 });
 
-import { HAS_MAIN_ECHO_DEFINITIONS, MAIN_ECHO_NO_SELF } from '../effects/echoes';
 describe('main echo passives', () => {
   it('every 4-cost echo is written out (or known to only help teammates)', () => {
     const names = [...new Set(data.echoes.filter((e) => e.cost === 4).map((e) => e.name.replace(/^Phantom:\s*/, '')))];

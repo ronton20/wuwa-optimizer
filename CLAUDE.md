@@ -16,6 +16,7 @@ npm run data         # after a game patch: fetch the datamine into .cache/ (~130
 npm run data:build   # rebuild src/data/wuwa-<version>.json from .cache/ only
 npm run data:images  # mirror icons into public/img/ (gitignored; needed for icons locally)
 npm run kit          # what's modelled for every Resonator; `npm run kit -- "Name"` dumps one kit from the data
+npm run new-resonator -- "Name"   # start resonators/<name>/ (enums.ts from the game data, card, empty kit) and register it
 ```
 
 ## Rules that matter
@@ -35,8 +36,10 @@ npm run kit          # what's modelled for every Resonator; `npm run kit -- "Nam
 - **Numbers from text, not memory.** Kit, weapon, set and echo values come from the game data (`v(i)` reads the
   i-th number of a weapon rank's own text). Anything that isn't in the data gets labelled on screen as an
   estimate or a placeholder, and says where it came from.
-- Kits not yet checked against in-game numbers are listed in `UNVERIFIED` (`src/engine/effects/characters.ts`)
-  and show a note in the Buffs tab; mechanics not modelled at all are in `NOT_MODELLED`.
+- **One Resonator, one folder:** everything about a Resonator lives in `src/engine/resonators/<name>/`, laid out
+  like `resonators/_template` (see Architecture). Values are edited there, nowhere else.
+- Kits not yet checked against in-game numbers have `verified: false` on their card (`resonators/<name>/index.ts`)
+  and show a note in the Buffs tab; mechanics not modelled at all are in the card's `notModelled`.
 
 ## Architecture
 
@@ -44,16 +47,32 @@ npm run kit          # what's modelled for every Resonator; `npm run kit -- "Nam
 scripts/data/        fetch.ts, build.ts (datamine → snapshot), textHits.ts (hits only the kit text states),
                      kit.ts (`npm run kit`), images.ts, roster.ts, echoRolls.ts
 src/data/            types.ts, wuwa-<version>.json, current.ts
-src/engine/          damage engine, pure TypeScript
-  damage.ts          computeDamage(build, data, { only, disable, level, echo, noBreakdown })
-  stats.ts           stat sheet with contributions by source
-  effects/           characters.ts (KITS), team.ts (TEAM_KITS), weapons.ts (all 94), echoes.ts (sets + main echoes)
-  negative.ts        Negative Status damage: level base × the game's per-stack multiplier × DEF × RES × Amplify
-  mechanics.ts       which trigger each buff needs; the optimizer turns off buffs nobody in the team can trigger
-  optimizer.ts       single-hit optimizer (weapon, sets, main stats) in a Web Worker
-  rotation/          actions.ts (per-character state machines), sim.ts (rotation simulator),
-                     timing.ts (action times, timed buffs), recordedTimes.ts (measured times per Resonator),
+src/engine/          damage engine, pure TypeScript (index.ts: the public API)
+  types.ts           Build, Effect, Teammate, Enemy, RowId
+  enums.ts           shared terms: Stat, Mod, SkillKind, Element, DmgType, NegativeStatus, Group, Attack, Action
+  damage/            damage.ts computeDamage(build, data, { only, disable, level, echo, noBreakdown }),
+                     stats.ts (stat sheet by source), enemy.ts (DEF / RES), negativeStatus.ts (level base × the
+                     game's per-stack multiplier × DEF × RES × Amplify)
+  effects/           index.ts (collect every buff a build has), weapons.ts (all 94), echoes.ts (sets + main echoes),
+                     teammateGear.ts (teammates' weapons / main echoes / sets), mechanics.ts (which trigger each
+                     buff needs; the optimizer turns off buffs nobody in the team can trigger)
+  resonators/        one folder per modelled Resonator, all the same shape (copy _template/):
+    <name>/enums.ts    their terms, from the game data: Value (detail lines), Sequence, Inherent, Forte…, modes
+    <name>/skills.ts   every damage line: generated `data` (multiplier, element, Concerto, gauges, icon) + gains /
+                       spends, concerto / energy, inflicts, seconds, icon, `changes` (from a sequence `seq` or a
+                       situation `when: When.X`, with source) and `upgrades`; the Skills tab shows both
+    <name>/resources.ts their resources: name, max, the data's gauge slot
+    <name>/index.ts    the card: name, verified, signature weapon, skills, timings with no line, notModelled
+    <name>/buffs.ts    general buffs (all their hits / the team; `team: true` also reaches teammates); a buff for
+                       one line is an `upgrades` entry on that line in skills.ts
+    <name>/team.ts     what they give the on-field Resonator (Outro, team inherents)
+    <name>/machine.ts  rotation machine: behaviour only; numbers via atSequence / gainOf(line, R, when) / mk(…, when)
+    index.ts           RESONATORS (the list) → KITS, TEAM_KITS, STATUS_ROWS, MACHINES, RECORDED_TIMES, UNVERIFIED…
+    types.ts, define.ts Resonator / KitEffect / TeamEffect; toggle, stacks, modes, inflict, row helpers
+  rotation/          machine.ts (machine building blocks: types, mk/ref, BASE_BUTTONS, JUMP, genericMachine),
+                     machineFor.ts, sim.ts (rotation simulator), timing.ts (action times, timed buffs),
                      status.ts (Negative Statuses on the target: stacks, ticks, Glacio Bite, Snow Rust)
+  optimizer/         optimizer.ts (single-hit optimizer: weapon, sets, main stats) + its Web Worker, statWeights.ts
 src/state/           buildStore.ts (Zustand, persisted: builds, saved, teams, rotations), share.ts
 src/import/          readCard.ts: WuwaBot card → build (tesseract.js OCR + icon matching)
 src/ui/              screens/ (CharacterSelect, BuildScreen, RotationScreen, TeamsSection), tabs/, components/
@@ -61,17 +80,20 @@ src/ui/              screens/ (CharacterSelect, BuildScreen, RotationScreen, Tea
 
 ### Effects (buffs)
 
-`Effect` (`src/engine/types.ts`): `condition` (toggle or stacks with key/max/default), `mode` (one choice of a
-kit's modes, e.g. Lucilla's Glacio Chafe / Echo), `mods` (stat or damage changes; `fromStat`, `byStacks`),
-`appliesTo` (rows, skill kinds, damage types, element, `statuses` for Negative Status DMG), `raisesMax`, team-only `onlyFor`. Teammate effects get
+`Effect` (`src/engine/types.ts`): `condition` (`toggle('…')` / `stacks('…', max)` from `resonators/define.ts`), `mode`
+(one option of a kit's `modes(...)`, e.g. `ResonanceMode.Unison`), `mods` (`Stat.X` or `Mod.Amplify / MultBonus /
+ResShred`; `fromStat`, `byStacks`), `appliesTo` (`rows: [Skill.X]`, `attacks: [Attack.DodgeCounter]`, skill kinds,
+damage types, element, `statuses` for Negative Status DMG), `raisesMax`, team-only `onlyFor`. No free-text terms:
+shared ones are in `src/engine/enums.ts`, a Resonator's own in their `enums.ts` (generated from the data by
+`scripts/resonatorEnums.ts`). `id` is the permanent key saved builds store a toggle under: never rename one. Teammate effects get
 a `t{n}.` prefix on their ids and keys. Linked teammates follow the owner's own build of that character
 (`linkTeam` attaches it on read, `strip` removes it before storing).
 
 ### Rotations (`src/engine/rotation/`)
 
-- **Buttons:** every character has Basic, Heavy, Skill, Liberation, Echo, plus kit specials (Hiyuki's Iai Stance, 0 s: Basic is then Iai). Moves can carry their in-combat button icon (`Move.icon` → `hud:<id>:<A1…>`, mirrored by `data:images`) and `special` (the button glows when it's ready).
-  A press becomes what that button does in the game *right now* (state machine in `actions.ts`; `machineFor(id,
-  data, sequence)`). The UI shows the press; the math uses the real row. "Every move" lists every damage row
+- **Buttons:** every character has Basic, Heavy, Skill, Liberation, Echo, plus kit specials (Hiyuki's Iai Stance, 0 s: Basic is then Iai; Rover: Electro's Hold Resonance Skill). Moves can carry their in-combat button icon (`Move.icon` → `hud:<id>:<A1…>`, mirrored by `data:images`) and `special` (the button glows when it's ready).
+  A press becomes what that button does in the game *right now* (the Resonator's `machine.ts`; `machineFor(id,
+  data, sequence, conditions)`). The UI shows the press; the math uses the real row. "Every move" lists every damage row
   with its type ("Resonance Liberation - …").
 - **Hand-made machines:** Hiyuki, Suisui, Lucilla (checked against the owner's in-game rotation; the test
   "the in-game Suisui > Lucilla > Hiyuki rotation…" replays it), Chisa, Ciaccona, Cartethyia (the owner's ToA floor 1
@@ -81,9 +103,13 @@ a `t{n}.` prefix on their ids and keys. Linked teammates follow the owner's own 
 - **Unison** (Suoming, Hsin in Unison mode): `res.unison` on the leaving Resonator makes the switch Outro + Intro
   without full Concerto, keeps their Concerto, and presses the incoming Intro with `UNISON_RESPONSE` (Manifold Unison,
   Suoming's Unison Intros). `Move.spendConcerto`: moves that cost Concerto (Rover: Electro's held Overshock, Seal Master).
-- **Gauges from the data:** `HitTerm.special` (damage.json SpecialEnergy1..5) is each hit's gain on the Resonator's
-  own gauge: `gaugeOf(c, kind, row, slot)` (Hiyuki's Frostheart = slot 1, Chisa's Ring of Chainsaw = slot 0).
-  Where a gauge isn't in the data, the machine's constant says so (`FROSTHEART_SKILL`, `CONVICTION_GAIN`).
+- **Resources and skill lines:** a Resonator's resources (`resources.ts`: max, `dataSlot` when the data has each hit's
+  gain, HitTerm.special / damage.json SpecialEnergy1..5) and what each damage line gives or costs (`skills.ts`:
+  `gains` / `spends` on top of the data's `gauges`) are data; machines read them with `gainOf(Skill.X, Resource.Y)`,
+  `spendOf`, `using(res)` (get / plus / set, clamped to the max), `gauge(...)` (define.ts). Numbers that change with a
+  sequence or a situation are the line's `changes` (source + `seq` / `when: When.X`): machines fold sequences in with
+  `atSequence(Skills, sequence)` and name the situation (`gainOf(line, R, when)`, `mk(…, when)`). Each line's `data` is generated
+  (`npm run data:build` refreshes it with scripts/refreshSkills.ts; a test fails if it drifts).
 - **Machines track:** forms/stances, resources (`res`), ground/air (`air`), chains (`next`), per-step choices
   (`choice` + `RotationStep.option`, e.g. Snowforged Blades used), sequence changes.
 - **Simulator (`sim.ts`):** switching adds Outro + Intro only with full Concerto (or forced per step);
@@ -94,18 +120,19 @@ a `t{n}.` prefix on their ids and keys. Linked teammates follow the owner's own 
   its Buffs-tab toggle and is listed as "Other buffs counted".
 - **Swap cancel** (`RotationStep.cancel`): switching mid-animation; the move lands, takes no time; its cast Concerto
   ("Concerto Regen" rows) counts for the Outro, its hits' Concerto arrives after (Chisa's Eradication, checked).
-- **Action times:** step's own time → `RECORDED_TIMES` (move, then kind) → the machine's `seconds` estimate →
+- **Action times:** step's own time → the move's first skill line's `seconds` → the card's `timings` (move label, then
+  kind) → the machine's `seconds` estimate →
   `DEFAULT_TIMES` (`actionTime` in `timing.ts`); the step panel says which one it used.
-- **Negative Statuses (`status.ts`):** which rows inflict what is in `STATUS_ROWS`; each status's per-stack
+- **Negative Statuses (`status.ts`):** which rows inflict what is each skill line's `inflicts`; each status's per-stack
   multipliers, period, duration and limit come from its base buff in `buff.json` (`data.negativeStatus`). Hits
   count for whoever applied the status. Glacio Chafe → Glacio Bite with Hiyuki in the team.
 - **Text hits:** "dealing X DMG equal to N% of ATK" hits with no Skill Detail row are added by the build
   (`fromText`, `seq`); the Skills tab marks them.
-- **Measured (owner's ToA clips, 2026-11-27):** Hiyuki / Suisui move times in `recordedTimes.ts`, Lucilla's held
+- **Measured (owner's ToA clips, 2026-11-27):** Hiyuki / Suisui move times on their skill lines (`seconds`), Lucilla's held
   Basic 3.2s, the Liberation clock stop (0.15s), `NEGATIVE_STATUS_FACTOR` = 1 (a Glacio Bite number matched).
-- **Placeholders:** `DEFAULT_TIMES` for everything not recorded, `FROSTHEART_SKILL` (Frostheart per hit comes
-  from the data, `HitTerm.special`; her Skills' cast-time gain doesn't), Jump = 0.3s. `CONVICTION_GAIN` is read
-  off her Liberation ring in a recording (±3 per move). Concerto checked against the portrait glow: Suisui, Lucilla,
+- **Placeholders:** `DEFAULT_TIMES` for everything not recorded, Hiyuki's Jade Cleave / Petalfall Frostheart
+  (102 each on the lines; per hit comes from the data, her Skills' cast-time gain doesn't), Jump = 0.3s. Cartethyia's
+  Conviction gains (on her lines) are read off her Liberation ring in a recording (±3 per move). Concerto checked against the portrait glow: Suisui, Lucilla,
   Hiyuki within one move; Chisa 10 short at her switch (with her Ring of Chainsaw gap, owner to check).
   Chisa's chainsaw hits match the owner's on-screen numbers within ~1% (ToA floor 1: Lv 100 Crownless, Havoc RES
   10% assuming base 0, Convergence + Havoc Bane −6% DEF on).
@@ -118,8 +145,8 @@ teams with linked builds, rotation screen with DPS, Concerto/Energy, timed buffs
 Negative Status damage for all six statuses + Glacio Bite (game tables), 33 text-only hits for every Resonator.
 
 Waiting on the owner: Frostheart per attack, a Negative Status damage number other than Glacio Bite, and recordings of
-the Qingxiao (Denia, Mornye) and Hsin teams to replace the gauge estimates (`VOID_PER_BREAKDOWN_BASIC`, `MORNYE_GAIN`,
-`HSIN_GAIN`, `HEART_SWORD_INTENT_GAIN`) and their default action times.
+the Qingxiao (Denia, Mornye) and Hsin teams to replace the gauge estimates (the lines marked "estimate" in Denia's,
+Mornye's, Hsin's and Qingxiao's skills.ts) and their default action times.
 
 The plan, in order:
 1. Rotation accuracy: recorded timings, time the remaining toggle buffs (hit/debuff/stack triggers), confirm the

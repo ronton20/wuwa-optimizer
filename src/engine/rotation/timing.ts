@@ -1,7 +1,7 @@
 import type { Character, GameData } from '../../data/types';
 import type { Effect } from '../types';
-import type { GameEvent, Move, TimingKind } from './actions';
-import { RECORDED_TIMES } from './recordedTimes';
+import type { GameEvent, Move, TimingKind } from './machine';
+import { RECORDED_TIMES } from '../resonators';
 
 /**
  * Default action times in seconds, by kind of action. Placeholders until clip / recording timings land;
@@ -20,12 +20,15 @@ export const FROZEN_LIBERATION_TIME = 0.15;
 
 export type TimeSource = 'recorded' | 'estimate' | 'default' | 'frozen';
 
-/** How long a move takes when the step doesn't set its own time: recorded, then the machine's estimate, then the default. */
-export function actionTime(character: string, move: Pick<Move, 'label' | 'timing' | 'seconds' | 'stopsClock'>, freezeLiberation = false): { seconds: number; source: TimeSource } {
+/**
+ * How long a move takes when the step doesn't set its own time: recorded (its first skill line's `seconds`, then the
+ * Resonator's timings by move label / kind of action), then the machine's estimate, then the default.
+ */
+export function actionTime(character: string, move: Pick<Move, 'label' | 'timing' | 'seconds' | 'stopsClock'> & { rows?: Move['rows'] }, freezeLiberation = false): { seconds: number; source: TimeSource } {
   if ((move.timing === 'liberation' || move.stopsClock) && freezeLiberation && move.seconds === undefined) return { seconds: FROZEN_LIBERATION_TIME, source: 'frozen' };
   const r = RECORDED_TIMES[character];
   // "Sawring - Eradication (40 Ring of Chainsaw spent)" also matches "Sawring - Eradication"
-  const rec = r?.moves?.[move.label] ?? r?.moves?.[move.label.replace(/ \([^)]*\)$/, '')] ?? r?.kinds?.[move.timing];
+  const rec = move.rows?.[0]?.line?.seconds ?? r?.moves?.[move.label] ?? r?.moves?.[move.label.replace(/ \([^)]*\)$/, '')] ?? r?.kinds?.[move.timing];
   if (rec !== undefined) return { seconds: rec, source: 'recorded' };
   if (move.seconds !== undefined) return { seconds: move.seconds, source: 'estimate' };
   return { seconds: DEFAULT_TIMES[move.timing], source: 'default' };

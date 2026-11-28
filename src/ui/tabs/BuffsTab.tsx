@@ -1,5 +1,6 @@
 import data from '../../data/current';
-import { collectEffects, conditionKey, conditionMaxes, hasKit, inMode, modeChoice, NOT_MODELLED, resolveEffects, UNVERIFIED } from '../../engine';
+import { collectEffects, conditionKey, conditionMaxes, hasKit, inMode, modeChoice, resolveEffects } from '../../engine';
+import { NOT_MODELLED, UNVERIFIED } from '../../engine/resonators';
 import type { Effect } from '../../engine/types';
 import { useBuild, useBuilds } from '../../state/buildStore';
 import { Segmented, SectionTitle, Stepper, Toggle } from '../components/kit';

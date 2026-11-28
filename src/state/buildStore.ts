@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import data from '../data/current';
-import { signatureOf } from '../engine/signatures';
+import { signatureOf } from '../engine/resonators';
 import type { Build, Teammate } from '../engine/types';
 
 /** Starting build for a character nobody has built yet: S0, signature weapon (or a 5★ of its type) at R1, no echoes. */

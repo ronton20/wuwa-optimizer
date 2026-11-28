@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import data from '../../data/current';
 import { collectEffects } from '../effects';
-import { applyCandidate, optimize, rowValue } from '../optimizer';
+import { applyCandidate, optimize, rowValue } from '../optimizer/optimizer';
 import { BUILDS } from './builds';
 
 const hiyuki = BUILDS.find((b) => b.name === 'Hiyuki')!.build;

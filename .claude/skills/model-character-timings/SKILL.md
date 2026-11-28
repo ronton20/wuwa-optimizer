@@ -1,11 +1,11 @@
 ---
 name: model-character-timings
-description: Measure a Resonator's action times (seconds per move) from the owner's gameplay recordings in tests-support/recordings/<Name>/ and put them in src/engine/rotation/recordedTimes.ts; with no recording, keep the defaults and say so. Use when the owner says "time <name>", adds recordings, or asks why a rotation's time/DPS looks off.
+description: Measure a Resonator's action times (seconds per move) from the owner's gameplay recordings in tests-support/recordings/<Name>/ and put them on their skill lines (src/engine/resonators/<name>/skills.ts, `seconds`); with no recording, keep the defaults and say so. Use when the owner says "time <name>", adds recordings, or asks why a rotation's time/DPS looks off.
 ---
 
 # Time a Resonator's moves
 
-Input: a Resonator name. Output: `RECORDED_TIMES["<Name>"]` in `src/engine/rotation/recordedTimes.ts`, or a
+Input: a Resonator name. Output: `seconds` on the Resonator's skill lines (skills.ts) and the card's `timings` for the rest, or a
 clear "no recording, defaults used". The engine's lookup (`actionTime` in `timing.ts`) is:
 step's own time → recorded move → recorded kind → the machine's `seconds` estimate → `DEFAULT_TIMES`. The
 rotation screen shows which one a step used ("measured from a recording", "estimate", "placeholder").
@@ -19,7 +19,7 @@ npm run kit -- "<Name>"                   # the moves (row labels) to time
 
 The folder may also hold a `notes.md` from the owner (what's in each clip, sequence, weapon, floor). Read it.
 
-**No folder or no video:** don't invent numbers. Leave `RECORDED_TIMES` alone, list which moves are on
+**No folder or no video:** don't invent numbers. Don't add times, list which moves are on
 defaults or machine estimates (`DEFAULT_TIMES`, any `seconds:` in that Resonator's machine), and tell the owner
 what to record (below). Done.
 
@@ -64,17 +64,21 @@ Measure each move at least twice (different clips or repeats) and take the media
 ## 4. Write them
 
 ```ts
-export const RECORDED_TIMES: Record<string, RecordedTimes> = {
-  Hiyuki: {
-    source: 'tests-support/recordings/Hiyuki/toa-12.mp4, 2026-11-27',
-    kinds: { basic: 0.55, intro: 1.4 },
-    moves: { 'Heavy Attack - Bitterfrost: Foreclaimed Self': 1.15, 'Resonance Liberation - Foreclaiming: Inward Vision': 2.6 },
-  },
-};
+// src/engine/resonators/hiyuki/skills.ts: on the line the move starts with
+HeavyAttackBitterfrostForeclaimedSelf: line('Normal', 'Heavy Attack - Bitterfrost: Foreclaimed Self DMG', {
+  data: { … },
+  seconds: 3.1, // ToA toa_1: from the press to the next input
+}),
+// src/engine/resonators/hiyuki/index.ts: what has no line
+timings: {
+  source: 'tests-support/recordings/Hiyuki/toa-12.mp4, 2026-11-27',
+  kinds: { intro: 1.4 },   // every move of that kind without a time of its own
+  moves: { Jump: 0.3 },    // moves with no damage line, by the label the rotation screen shows
+},
 ```
 
-Move labels are exactly what the rotation screen shows (the machine's move label; several rows join with
-" + "). `kinds` covers the rest of that kind. If a machine has a `seconds:` estimate for a move you measured,
+A move's time is its first line's `seconds` (a move made of several lines, "Blitz Stage 2 + Discordance", is timed
+on its first one). If a machine has a `seconds:` estimate for a move you measured,
 remove the estimate's comment calling it a placeholder (the recorded time wins anyway).
 
 ## 5. Check
@@ -98,7 +102,7 @@ rotation once. A `notes.md` with sequence, weapon and what each clip shows.
 - Switching in Hiyuki (Outro + Intro) hides the UI for 1.48–1.70 s (recorded as her Intro, 1.6 s).
 - With the owner's press lists (`<clip>_rotation.txt`): Lucilla's held Basic 3.19 / 3.22 s; Hiyuki Intro → Inward
   Vision (Basic 3 + Frost Splinter) 4.2–4.5 s; Hiyuki Foreclaimed Basic ×5 4.2–4.3 s; Suisui Zephyr ×4 2.4–2.9 s,
-  Awakening Spring 0.99 s, Drizzle ×4 + Echo 6.0 s. All in `recordedTimes.ts`.
+  Awakening Spring 0.99 s, Drizzle ×4 + Echo 6.0 s. On their skill lines.
 - A cast shows on the skill bar as a ring around the button, then a cooldown number. Inputs that don't touch the bar
   (Basic, Heavy) can only be timed as a group between two casts; split a group by eye only with a note saying so.
 - Cartethyia team timed from cartethyia/toa_1 (stretches between casts exact; splits inside them by default

@@ -12,9 +12,10 @@
     "lint": "oxlint",
     "test": "vitest run",
     "data:fetch": "tsx scripts/data/fetch.ts",
-    "data:build": "tsx scripts/data/build.ts",
+    "data:build": "tsx scripts/data/build.ts && tsx scripts/refreshSkills.ts",
     "data:images": "tsx scripts/data/images.ts",
     "kit": "tsx scripts/data/kit.ts",
+    "new-resonator": "tsx scripts/newResonator.ts",
     "data": "npm run data:fetch && npm run data:build"
   },
   "dependencies": {

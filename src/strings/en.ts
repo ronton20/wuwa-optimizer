@@ -185,6 +185,15 @@ export const ui = {
   negativeHint: 'Glacio Chafe / Bite, Aero Erosion, Spectro Frazzle, Electro Flare and Fusion Burst damage: the game’s per-stack multipliers × the level base, not yet checked against an in-game number.',
   fromText: (seq?: number) => (seq ? `from S${seq} text` : 'from the skill text'),
   fromTextHint: 'Not a Skill Detail row in the game: the multiplier is read from the skill or sequence description.',
+  // what a damage line gives, costs and gets from sequences / inherents (Skills tab)
+  lineGives: (n: number, what: string) => `+${n} ${what}`,
+  lineCosts: (n: number, what: string) => `costs ${n} ${what}`,
+  lineInflicts: (stacks: number, status: string) => `inflicts ${stacks} ${status}`,
+  lineWhen: (when: string) => `when ${when}`,
+  concerto: 'Concerto',
+  resonanceEnergy: 'Resonance Energy',
+  lineWithUpgrades: (base: string) => `${base} before upgrades`,
+  lineNotReached: 'Not active in this build (sequence, Resonance Mode or its toggle in the Buffs tab)',
   /** where a rotation step's default time comes from */
   timeSource: {
     recorded: '(measured from a recording)', estimate: '(estimate)', default: '(placeholder)', frozen: '(clock stopped)',

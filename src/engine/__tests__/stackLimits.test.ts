@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import data from '../../data/current';
 import { collectEffects, conditionMaxes, resolveEffects } from '../effects';
-import { computeDamage } from '../damage';
-import { uniformRes } from '../enemy';
+import { computeDamage } from '../damage/damage';
+import { uniformRes } from '../damage/enemy';
 const DEFAULT_ENEMY = { level: 100, res: uniformRes(10) };
 import { BUILDS } from './builds';
 

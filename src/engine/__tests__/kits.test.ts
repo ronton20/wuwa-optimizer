@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import data from '../../data/current';
 import { defaultBuild } from '../../state/buildStore';
-import { computeDamage } from '../damage';
+import { computeDamage } from '../damage/damage';
 import { collectEffects, conditionMaxes } from '../effects';
-import { KITS } from '../effects/characters';
-import { TEAM_KITS } from '../effects/team';
-import { uniformRes } from '../enemy';
-import type { Build, Teammate } from '../types';
+import fs from 'node:fs';
+import { KITS, RESONATORS, TEAM_KITS } from '../resonators';
+import { template } from '../resonators/_template';
+import { genericMachine } from '../rotation/machine';
+import { uniformRes } from '../damage/enemy';
+import type { Build, RowId, Teammate } from '../types';
+import { lineData } from '../../../scripts/resonatorSkills';
 
 const char = (name: string) => data.characters.find((c) => c.name === name)!;
 const build = (name: string, patch: Partial<Build> = {}): Build => ({ ...defaultBuild(char(name).id), enemy: { level: 100, res: uniformRes(0) }, ...patch });
@@ -18,12 +21,23 @@ const hit = (b: Build, label: string) => {
 };
 
 describe('new kits', () => {
-  it('every row filter in a kit matches at least one of that Resonator\'s rows', () => {
-    const labels = (name: string) => char(name).skills.flatMap((s) => s.rows.map((r) => r.label));
-    for (const [name, list] of Object.entries(KITS)) {
-      for (const e of list) {
-        if (e.appliesTo?.rows) expect(labels(name).some((l) => e.appliesTo!.rows!.test(l)), `${name} · ${e.id}`).toBe(true);
+  it("every skill line and every row a kit names is one of that Resonator's damage rows", () => {
+    // a line whose row was renamed or removed in a game patch fails here
+    const has = (name: string, r: RowId) => char(name).skills.some((s) => s.kind === r.kind && s.rows.some((x) => x.label === r.label && x.hits?.length));
+    for (const res of RESONATORS) for (const l of res.skills ?? []) expect(has(res.name, l), `${res.name} · ${l.label}`).toBe(true);
+    for (const [name, list] of Object.entries(KITS)) for (const e of list) for (const r of e.appliesTo?.rows ?? []) expect(has(name, r), `${name} · ${e.id} · ${r.label}`).toBe(true);
+  });
+
+  it("every skill line's generated `data` matches the game data (npm run data:build refreshes it)", () => {
+    for (const res of RESONATORS) {
+      const c = char(res.name);
+      for (const l of res.skills ?? []) {
+        const wanted = Function(`return ({ ${lineData(c, l.kind, l.label).replace(/^data: \{ | \}$/g, '')} })`)();
+        expect(l.data, `${res.name} · ${l.label}`).toEqual(wanted);
       }
+      // and every damage row of theirs has a line
+      const rows = c.skills.flatMap((s) => s.rows.filter((r) => r.hits?.length).map((r) => `${s.kind}|${r.label}`));
+      if (res.skills) expect((res.skills ?? []).map((l) => `${l.kind}|${l.label}`).sort(), res.name).toEqual(rows.sort());
     }
   });
 
@@ -32,6 +46,23 @@ describe('new kits', () => {
       expect(char(name), name).toBeDefined();
       for (const e of list) if (e.onlyFor) expect(char(e.onlyFor), e.onlyFor).toBeDefined();
     }
+  });
+
+  it('every folder in resonators/ is listed in RESONATORS, under a real Resonator name', () => {
+    const dir = new URL('../resonators/', import.meta.url);
+    const folders = fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== '_template').map((d) => d.name);
+    expect(folders.length).toBe(RESONATORS.length);
+    for (const r of RESONATORS) expect(char(r.name), r.name).toBeDefined();
+  });
+
+  it('the template stays valid: its machine runs and its effects have the fields a kit needs', () => {
+    const c = { ...char('Ciaccona'), name: 'Template' };
+    const m = template.machine!(c, 2);
+    let s = m.initial();
+    expect(s.res!.templateCharge).toBe(50);
+    for (const b of ['basic', 'basic', 'skill', 'heavy', 'jump', 'basic', 'liberation', 'intro', 'echo']) s = m.press(s, b).state;
+    expect(m.buttons.map((b) => b.id)).toEqual([...genericMachine(c).buttons.map((b) => b.id), 'jump']);
+    for (const e of [...template.buffs!, ...template.team!]) expect(e.id && e.source && e.text && e.mods).toBeTruthy();
   });
 
   it("Hsin's Resonance Mode switches her inherent between Electro DMG and ATK", () => {
@@ -142,3 +173,21 @@ describe('new kits', () => {
   });
 });
 
+
+describe('skill line changes', () => {
+  it('folds sequence changes in from their sequence on, and adds a `when` change only when asked', async () => {
+    const { atSequence, gainOf, inflictsWhen } = await import('../resonators/define');
+    const { Skill } = await import('../resonators/_template/skills');
+    const { When } = await import('../resonators/_template/enums');
+    const { Resource } = await import('../resonators/_template/resources');
+    const charge = Resource.TemplateCharge;
+    const s0 = atSequence(Skill, 0), s3 = atSequence(Skill, 3);
+    expect(gainOf(s0.TemplateSkill, charge)).toBe(25);
+    expect(gainOf(s3.TemplateSkill, charge)).toBe(50);
+    expect(s3.TemplateSkill.concerto ?? 0).toBe((Skill.TemplateSkill.concerto ?? 0) + 10);
+    expect(s3.TemplateLiberation.inflicts?.stacks).toBe(2);
+    const stage3 = s3.BasicAttackStage3;
+    expect(gainOf(stage3, charge, When.AfterSkill) - gainOf(stage3, charge)).toBe(20);
+    expect(inflictsWhen(stage3, When.AfterSkill)).toBe(0);
+  });
+});

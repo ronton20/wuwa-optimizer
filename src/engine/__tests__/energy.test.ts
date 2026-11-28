@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import data from '../../data/current';
 import expected from '../../../tests-support/cards.expected.json';
 import { defaultBuild } from '../../state/buildStore';
-import { computeDamage } from '../damage';
+import { computeDamage } from '../damage/damage';
 import type { Build } from '../types';
 import { OFF_FIELD_ENERGY, moveResources, simulate, type RotationStep } from '../rotation/sim';
 

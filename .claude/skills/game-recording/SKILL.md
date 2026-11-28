@@ -28,10 +28,10 @@ extract short full-rate windows around them.
 
 ## What to get, and where it goes
 
-- **Action times:** follow the `model-character-timings` skill (they go in `src/engine/rotation/recordedTimes.ts`).
+- **Action times:** follow the `model-character-timings` skill (they go on the skill lines, `seconds` in `src/engine/resonators/<name>/skills.ts`).
 - **Concerto / Frostheart / other gauges** after each move: compare with the simulator (run the same rotation,
-  as in the "in-game … rotation" test) and fix `actions.ts` / the data build where they differ.
-  `FROSTHEART_SKILL` (Jade Cleave / Petalfall) is the one Frostheart estimate left; per-hit gains are game data.
+  as in the "in-game … rotation" test) and fix the Resonator's `machine.ts` / the data build where they differ.
+  Jade Cleave / Petalfall's Frostheart (102 on their lines in hiyuki/skills.ts) is the one Frostheart estimate left; per-hit gains are game data.
 - **Damage numbers:** compare with the simulator's per-move damage using the same builds and enemy. ToA floors
   have buffs; get the floor's buff text (screenshot) and account for it. Negative Status hits don't crit and repeat
   the same number, so they're the easiest to match (Hiyuki's Snow Rust Glacio Bite confirmed

@@ -6,7 +6,7 @@ import { useBuild, useBuilds } from '../../state/buildStore';
 import { Pips, RichText, SectionTitle } from '../components/kit';
 import { img } from '../theme';
 import { STAT_LABEL, ui } from '../../strings/en';
-import { signatureOf } from '../../engine';
+import { signatureOf } from '../../engine/resonators';
 
 const substatText = (w: Weapon) => `${STAT_LABEL[w.substat.stat]} ${w.substat.value}${['atk', 'hp', 'def'].includes(w.substat.stat) ? '' : '%'}`;
 

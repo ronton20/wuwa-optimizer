@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import data from '../../data/current';
 import { BUILDS } from '../../data/presets';
-import { computeDamage } from '../../engine/damage';
+import { computeDamage } from '../../engine/damage/damage';
 import { decodeBuild, encodeBuild } from '../share';
 
 const plain = <T,>(x: T): T => JSON.parse(JSON.stringify(x));

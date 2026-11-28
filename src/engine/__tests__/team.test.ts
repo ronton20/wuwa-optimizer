@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import data from '../../data/current';
-import { computeDamage } from '../damage';
+import { computeDamage } from '../damage/damage';
 import { collectEffects, conditionMaxes } from '../effects';
 import { BUILDS } from './builds';
-import { uniformRes } from '../enemy';
+import { uniformRes } from '../damage/enemy';
 
 const id = (name: string) => data.characters.find((c) => c.name === name)!.id;
 const hiyuki = BUILDS.find((b) => b.name === 'Hiyuki')!.build;
@@ -53,7 +53,7 @@ describe('teammates', () => {
   });
 });
 
-import { statWeights } from '../statWeights';
+import { statWeights, rollValues, echoScores } from '../optimizer/statWeights';
 describe('stat weights', () => {
   const w = (name: string) => statWeights(BUILDS.find((b) => b.name === name)!.build, data);
   it('highlights what each character scales with and fades the rest', () => {
@@ -66,7 +66,6 @@ describe('stat weights', () => {
   });
 });
 
-import { rollValues } from '../statWeights';
 describe('roll values', () => {
   it("rank Hiyuki's best next substats on her Liberation", () => {
     const v = rollValues(BUILDS.find((b) => b.name === 'Hiyuki')!.build, data, 'Foreclaiming: Inward Vision DMG');
@@ -96,7 +95,6 @@ describe('skill tree switches', () => {
   });
 });
 
-import { echoScores } from '../statWeights';
 describe('echo scores', () => {
   const h = BUILDS.find((b) => b.name === 'Hiyuki')!.build;
   it('scores every echo 0–100 and ranks better substats higher', () => {

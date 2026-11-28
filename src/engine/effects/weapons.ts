@@ -1,5 +1,6 @@
 import type { Weapon } from '../../data/types';
 import type { Effect } from '../types';
+import { Attack } from '../enums';
 
 /** Old linear rule (R5 = 2 × R1). Still used for teammates' weapon buffs in team.ts. */
 export const rankScale = (rank: number) => 1 + 0.25 * (rank - 1);
@@ -83,7 +84,7 @@ const PASSIVES: Record<string, (v: V) => Def[]> = {
   'Celestial Spiral': gaze('w.spiral'),
   'Gauntlets#21D': (v) => [
     { id: 'w.g21d.atk', text: 'After a dash or dodge: ATK', condition: tog('After a dash or dodge'), mods: [{ key: 'atkPct', value: v(0) }] },
-    { id: 'w.g21d.dodge', text: 'Dodge Counter DMG', condition: tog('After a dash or dodge', true, 'w.g21d.atk'), mods: [{ key: 'dmgAll', value: v(1) }], appliesTo: { rows: /Dodge Counter/, label: 'Dodge Counters' } },
+    { id: 'w.g21d.dodge', text: 'Dodge Counter DMG', condition: tog('After a dash or dodge', true, 'w.g21d.atk'), mods: [{ key: 'dmgAll', value: v(1) }], appliesTo: { attacks: [Attack.DodgeCounter], label: 'Dodge Counters' } },
   ],
   'Hollow Mirage': (v) => [{ id: 'w.hollow', text: 'Iron Armor: ATK and DEF per stack', condition: stk('Iron Armor stacks', v(2)), mods: [{ key: 'atkPct', value: v(1) }, { key: 'defPct', value: v(1) }] }],
   'Legend of Drunken Hero': rhetoric('w.drunken'),
