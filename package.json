@@ -19,6 +19,7 @@
     "data": "npm run data:fetch && npm run data:build"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
     "@tesseract.js-data/eng": "^1.0.0",
     "dexie": "^4.4.7",
     "lz-string": "^1.5.0",

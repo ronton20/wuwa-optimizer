@@ -74,6 +74,8 @@ src/engine/          damage engine, pure TypeScript (index.ts: the public API)
                      status.ts (Negative Statuses on the target: stacks, ticks, Glacio Bite, Snow Rust)
   optimizer/         optimizer.ts (single-hit optimizer: weapon, sets, main stats) + its Web Worker, statWeights.ts
 src/state/           buildStore.ts (Zustand, persisted: builds, saved, teams, rotations), share.ts
+src/cloud/           backend.ts (the login + cloud-save interface), supabase.ts (its one implementation; swap
+                     providers here), sync.ts (sign-in merge + debounced save); supabase/schema.sql, keepalive workflow
 src/import/          readCard.ts: WuwaBot card → build (tesseract.js OCR + icon matching)
 src/ui/              screens/ (CharacterSelect, BuildScreen, RotationScreen, TeamsSection), tabs/, components/
 ```
@@ -148,12 +150,47 @@ Waiting on the owner: Frostheart per attack, a Negative Status damage number oth
 the Qingxiao (Denia, Mornye) and Hsin teams to replace the gauge estimates (the lines marked "estimate" in Denia's,
 Mornye's, Hsin's and Qingxiao's skills.ts) and their default action times.
 
+### Vision (2026-11-29)
+
+The site is **team-first**. Teams are the main thing; a team's rotation is the only measure of DPS. Buffs, enemy and
+optimizing belong to a team, not to a Resonator. Owner's annotated mock-ups: gitignored `tests-support/new_design/`.
+
+- **Main page:** teams at the top, the focal point. A team with a rotation shows its DPS (several rotations: the
+  chosen one) and an `Optimize Builds` button. Resonators below. The WuwaBot import box stays at the top.
+- **Character view = build only:** Overview, Weapon, Echoes, Skills, Sequences. No Team / Buffs / Enemy / Optimize
+  tabs, no "Import card" button, no right-hand damage panel (rotation DPS, strongest hit, per-hit list).
+  "All Resonators" becomes "Home". The `+` in the Resonator sidebar also opens a popup: WuwaBot card / Manual.
+- **Wider working area on PC;** use the space (e.g. echoes to the right of the stats in Overview, the main echo's
+  stats beside the echo row in Echoes).
+- **Overview:** the "hover any stat…" hint box is hidden by default, shown only when needed.
+- **Echoes:** "Next roll worth" and the echo score measure team rotation DPS, not the strongest hit (switches with
+  the optimizer, plan step 4). Sonata effects: one row of cards sharing the full width however many sets there are,
+  each collapsed (icon, name, 2/2 or 5/5). Clicking one widens it, shrinks the others to icon + count, and opens its
+  text in a panel below the row; animated fluidly (Motion layout). Click again to collapse. Drop the substat legend
+  line ("worth it for …, faded = no damage gain").
+- **Skills:** stat nodes / inherents: first click opens their details, second click turns them on / off. A skill
+  line's value: click to toggle its breakdown (with sources).
+- **Rotation screen:** a buffs panel on the right listing only what the rotation doesn't handle and what isn't
+  always on from the builds (e.g. conditional sequence buffs), plus **custom buffs** (ToA floor buffs etc.): value,
+  stat, trigger / condition in the same terms the rotation already times buffs with (e.g. "+30% Skill DMG for Ns
+  after Liberation"), and target (one Resonator / the team). An Enemy button opens a panel (level, resistances).
+- **Optimizer:** opened only from a team (main page or rotation screen, `Optimize Builds`). Scores by team rotation
+  DPS only; ranks upgrades across the whole team by team-wide DPS gain. Echo optimizing works the same way.
+- **Echo bank:** add echoes from an image / screen capture / manual input; saved echoes are what the optimizer picks from.
+- **Google login** to save data across devices, free tier only. The site is static on GitHub Pages, so this needs a
+  hosted backend: Supabase (`src/cloud/`), pinged twice a week by `.github/workflows/supabase-keepalive.yml`. Local storage stays the offline default.
+
 The plan, in order:
-1. Rotation accuracy: recorded timings, time the remaining toggle buffs (hit/debuff/stack triggers), confirm the
-   Negative Status base, Havoc Bane's DEF cut on hits and the other stack-limit raises.
-2. Rotation DPS as the single source of truth. Done: the damage panel shows the Resonator's team rotation DPS (main
-   team first; `state/rotationDps.ts`), the pinned baseline saved build's DPS in the same rotation, and every saved
-   build's DPS in the Builds menu. Next: hand-made machines for the other 10 modelled kits (skill `model-character`).
-3. Optimizer v2: maximize rotation DPS; pick from the owner's echo pool + spares; main echo of any cost; builds
-   under 12 cost (e.g. Cartethyia); 4/3/3/1/1 and 4/4/1/1/1 with a 1-piece set plus two 2-piece sets.
-4. Substat playground: change substats, see rotation DPS live.
+1. Restructure the UI to the vision above: team-first main page, build-only character view, `+` import popup,
+   sonata cards row,
+   wider layout, rotation screen buffs panel (incl. custom buffs) + Enemy panel, per-team buffs / enemy in the
+   store (migrate saved builds' toggles and enemy into their teams).
+2. Rotation accuracy: recorded timings, time the remaining toggle buffs (hit/debuff/stack triggers), confirm the
+   Negative Status base, Havoc Bane's DEF cut on hits and the other stack-limit raises; hand-made machines for the
+   other 10 modelled kits (skill `model-character`).
+3. Echo bank: import (WuwaBot card reader reused for single echoes / screen captures), manual entry, storage.
+4. Optimizer v2, per team: maximize team rotation DPS; rank upgrades across the team; pick from the echo bank;
+   main echo of any cost; builds under 12 cost (e.g. Cartethyia); 4/3/3/1/1 and 4/4/1/1/1 with a 1-piece set plus
+   two 2-piece sets. Echo values ("next roll worth", score) switch to rotation DPS here.
+5. Google login + cloud save: code done (whole state as one JSON row per user); the owner's Supabase setup pending.
+6. Substat playground: change substats, see team rotation DPS live.

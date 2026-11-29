@@ -8,7 +8,7 @@ import { RotationScreen } from './ui/screens/RotationScreen';
 import { useBuilds } from './state/buildStore';
 import { t, ui } from './strings/en';
 import { decodeBuild } from './state/share';
-import { DataButtons } from './ui/components/DataButtons';
+import { AccountMenu } from './ui/components/AccountMenu';
 
 /** #/c/1108 <-> selected character, so the back button and links work. */
 function useHashRoute() {
@@ -69,6 +69,7 @@ export default function App() {
     <>
       <StarField />
       <div className={`mx-auto flex min-h-screen flex-col px-4 py-6 sm:px-6 ${wide ? 'max-w-[1500px]' : 'max-w-6xl py-10'}`}>
+        <div className="mb-3 flex justify-end"><AccountMenu /></div>
         {!wide && (
           <header className="mb-10 text-center">
             <motion.h1
@@ -99,8 +100,9 @@ export default function App() {
             <a className="hover:text-gold" href="https://discord.com/users/ronton20" target="_blank" rel="noreferrer">{t.discord}</a>
             <span className="opacity-40">·</span>
             <a className="hover:text-gold" href="https://buymeacoffee.com/ronton20" target="_blank" rel="noreferrer">{t.coffee}</a>
+            <span className="opacity-40">·</span>
+            <a className="hover:text-gold" href={`${import.meta.env.BASE_URL}privacy.html`}>{t.privacy}</a>
           </p>
-          <DataButtons />
         </footer>
       </div>
     </>

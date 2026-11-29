@@ -2,6 +2,10 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { cloud } from './cloud'
+import { startSync } from './cloud/sync'
+
+if (cloud) startSync(cloud)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

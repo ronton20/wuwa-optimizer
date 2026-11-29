@@ -32,5 +32,7 @@ tests-support/cards/
 tests-support/recordings/
 # imports of the WuwaOptimizer characters from the live website
 tests-support/imports/
+# temporary folder with images depicting new design ideas
+tests-support/new_design/
 # OCR files copied from node_modules at build time
 public/ocr/

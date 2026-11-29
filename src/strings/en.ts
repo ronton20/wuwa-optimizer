@@ -17,6 +17,7 @@ export const en = {
   disclaimer: 'Fan-made tool, not affiliated with Kuro Games. Game data and art belong to Kuro Games.',
   discord: 'Discord: ronton20',
   coffee: 'Buy me a coffee',
+  privacy: 'Privacy',
 };
 export type Strings = typeof en;
 export const t = en;
@@ -83,6 +84,13 @@ export const ui = {
   importData: 'Import data',
   importConfirm: 'Replace all your builds and saved builds with this file?',
   importFailed: 'That file isn\'t a WuWa Optimizer export.',
+  account: 'Account',
+  signIn: 'Sign in with Google',
+  signInHint: 'Keep your builds on every device',
+  signOut: 'Sign out',
+  signedInAs: (who: string) => `Saved online as ${who}`,
+  cloudError: (msg: string) => `Online save failed: ${msg}`,
+  cloudReplaceLocal: 'Your account already has saved data. Load it here? (This replaces the builds in this browser. Cancel keeps this browser\'s data and saves it to your account instead.)',
   rollTitle: 'Next roll worth',
   rollHint: (row: string) => `One average roll of each substat, on ${row} (average damage).`,
   capped: 'capped',

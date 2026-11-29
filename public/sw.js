@@ -59,7 +59,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (req.mode === 'navigate' && url.href.startsWith(SCOPE.href)) return event.respondWith(networkFirstPage(req));
+  // the app's page only: other pages (privacy.html) must not overwrite the cached app
+  if (req.mode === 'navigate' && url.href.startsWith(SCOPE.href) && !url.pathname.endsWith('.html')) return event.respondWith(networkFirstPage(req));
   if (url.origin === SCOPE.origin) {
     if (url.pathname.includes('/assets/') || url.pathname.includes('/img/') || url.pathname.includes('/ocr/')) return event.respondWith(cacheFirst(req));
     return event.respondWith(staleWhileRevalidate(req));

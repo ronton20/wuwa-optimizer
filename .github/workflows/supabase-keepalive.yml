@@ -1,0 +1,19 @@
+name: Keep Supabase awake
+
+# Free Supabase projects pause after 7 days without activity; one small query a week keeps it running.
+on:
+  schedule:
+    - cron: '17 6 * * 1,4' # Mon + Thu, so one failed run still leaves a ping inside the week
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Query the database
+        env:
+          URL: ${{ vars.VITE_SUPABASE_URL }}
+          KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+        run: curl --fail-with-body -sS "$URL/rest/v1/saves?select=user_id&limit=1" -H "apikey: $KEY" -H "Authorization: Bearer $KEY"
