@@ -168,7 +168,7 @@ export const Skill = {
   FrostblightJadeCleave: line('Skill', 'Frostblight: Jade Cleave DMG', {
     data: { multiplier: '66.01%*4', scaling: 'atk', element: 'Glacio', type: 'Skill', concerto: 3, energy: 10, skillIcon: 'skill:1005202' },
     // Frostheart "while casting" isn't in the damage data: (300 − 97) / 2 from the in-game check (0 after Inward Vision → Basic ×5 + Jade Cleave + Petalfall → 300)
-    gains: { Frostheart: 102 },
+    gains: { Frostheart: 75 },
     seconds: 1.1,
     icon: 'B2',
     upgrades: [
@@ -178,7 +178,7 @@ export const Skill = {
   }),
   FrostblightPetalfall: line('Skill', 'Frostblight: Petalfall DMG', {
     data: { multiplier: '64.02%*4+64.02%', scaling: 'atk', element: 'Glacio', type: 'Skill', concerto: 3.65, energy: 10.3, skillIcon: 'skill:1005202' },
-    gains: { Frostheart: 102 }, // as Jade Cleave
+    gains: { Frostheart: 75 }, // as Jade Cleave
     seconds: 0.9,
     icon: 'B3',
     upgrades: [
@@ -190,7 +190,7 @@ export const Skill = {
   ForeclaimingInwardVision: line('Liberation', 'Foreclaiming: Inward Vision DMG', {
     data: { multiplier: '397.62%', scaling: 'atk', element: 'Glacio', type: 'Liberation', skillIcon: 'skill:1005203' },
     inflicts: { status: NegativeStatus.GlacioChafe, stacks: 4 },
-    gains: { FrosthardenIai: 3 }, // enters Foreclaimed Self with 3
+    gains: { Frostheart: 50, FrosthardenIai: 3 }, // enters Foreclaimed Self with 50 frostheart and 3 frostharden Iai
     seconds: 4.1, // real animation; ToA stops the clock (FROZEN_LIBERATION_TIME)
     icon: 'C1',
     upgrades: [
