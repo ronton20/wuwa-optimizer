@@ -192,5 +192,6 @@ The plan, in order:
 4. Optimizer v2, per team: maximize team rotation DPS; rank upgrades across the team; pick from the echo bank;
    main echo of any cost; builds under 12 cost (e.g. Cartethyia); 4/3/3/1/1 and 4/4/1/1/1 with a 1-piece set plus
    two 2-piece sets. Echo values ("next roll worth", score) switch to rotation DPS here.
-5. Google login + cloud save: code done (whole state as one JSON row per user); the owner's Supabase setup pending.
+5. Done (2026-11-29): Google login + cloud save (Supabase, one JSON row per user), tested on PC + mobile. Left: a
+   "delete my account" button (privacy.html promises deletion on request; today it's by hand in the Supabase dashboard).
 6. Substat playground: change substats, see team rotation DPS live.

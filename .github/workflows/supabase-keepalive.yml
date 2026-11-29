@@ -16,4 +16,5 @@ jobs:
         env:
           URL: ${{ vars.VITE_SUPABASE_URL }}
           KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
-        run: curl --fail-with-body -sS "$URL/rest/v1/saves?select=user_id&limit=1" -H "apikey: $KEY" -H "Authorization: Bearer $KEY"
+        run: |
+          curl --fail-with-body -sS "$URL/rest/v1/saves?select=user_id&limit=1" -H "apikey: $KEY" -H "Authorization: Bearer $KEY"
