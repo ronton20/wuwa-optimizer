@@ -332,8 +332,10 @@ describe('rotation simulation', () => {
     expect(has[0]).toBe(false);
     expect(has.at(-1)).toBe(true);
     expect(rc.lanes.find((l) => /Target has Aero Erosion/.test(l.label))!.rule.whileOn).toEqual(['Aero Erosion']);
-    // with nobody to inflict it, it stays a toggle (Thread of Severed Fate's Havoc Bane: no kit inflicts it yet)
-    expect(timedRule({ id: 'x', source: 'Freeze Frame R1', text: '', group: 'weapon', condition: { kind: 'toggle', label: 'Inflicted Glacio Chafe' }, mods: [] } as never, char('Chisa'), data, build('Chisa'))).toBeUndefined();
+    // nobody who can inflict it: never up when they're all modelled (Chisa doesn't inflict Glacio Chafe), else a toggle
+    const ff = { id: 'x', source: 'Freeze Frame R1', text: '', group: 'weapon', condition: { kind: 'toggle', label: 'Inflicted Glacio Chafe' }, mods: [] } as never;
+    expect(timedRule(ff, char('Chisa'), data, build('Chisa'))).toEqual({ on: [], seconds: 0 });
+    expect(timedRule(ff, { ...char('Chisa'), name: 'Nobody' }, data, build('Chisa'))).toBeUndefined();
   });
 
   it("Chisa: Unseen Snare from her first hit, then Havoc Bane (once every 2s) on anyone's hits; her DEF buff follows the stacks", () => {

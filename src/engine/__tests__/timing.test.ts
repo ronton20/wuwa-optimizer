@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import data from '../../data/current';
 import { machineFor } from '../rotation/machineFor';
 import { RECORDED_TIMES } from '../resonators';
-import { actionTime, DEFAULT_TIMES, FROZEN_LIBERATION_TIME } from '../rotation/timing';
+import { actionTime, DEFAULT_TIMES, FROZEN_LIBERATION_TIME, timedRule } from '../rotation/timing';
+import { TEAM_ECHOES, TEAM_SETS } from '../effects/teammateGear';
+import type { Effect } from '../types';
 
 describe('action times', () => {
   it('recorded beats the machine estimate, which beats the default; frozen Liberations stay frozen', () => {
@@ -38,5 +40,22 @@ describe('action times', () => {
       for (const label of Object.keys(rec.moves ?? {}))
         expect(known.has(strip(label)) || label.split(' + ').every((p) => known.has(strip(p)) || p.startsWith('Echo Skill')), `${name} · ${label}`).toBe(true);
     }
+  });
+});
+
+describe("a teammate's set / main echo buffs are timed from their own text", () => {
+  const suisui = data.characters.find((c) => c.name === 'Suisui')!;
+  const rule = (e: Effect) => timedRule({ ...e, id: `t1.${e.id}`, source: `Teammate 1 (Suisui) · ${e.source}` }, suisui, data);
+  it('Outro sets / echoes: only the incoming Resonator, for the seconds the game text says', () => {
+    expect(rule(TEAM_SETS['Moonlit Clouds'][0])).toEqual({ on: ['outro'], seconds: 15, incomingOnly: true });
+    expect(rule(TEAM_SETS['Wishes of Quiet Snowfall'][0])).toEqual({ on: ['outro'], seconds: 15, incomingOnly: true });
+    expect(rule(TEAM_ECHOES.Hyvatia[0])).toEqual({ on: ['outro'], seconds: 15, incomingOnly: true });
+    expect(rule(TEAM_ECHOES['Reminiscence: Denia'][0])).toMatchObject({ on: ['outro'], incomingOnly: true });
+  });
+  it('other actions: the whole team, from the wearer’s action', () => {
+    expect(rule(TEAM_SETS['Flaming Clawprint'][0])).toEqual({ on: ['liberation'], seconds: 35 });
+  });
+  it("Pact of Neonlight Leap counts its base 15% only (Tune Break Boost isn't modelled)", () => {
+    expect(TEAM_SETS['Pact of Neonlight Leap'][0].mods).toEqual([{ key: 'atkPct', value: 15 }]);
   });
 });

@@ -4,6 +4,7 @@ import { characterEffects, KITS, TEAM_KITS } from '../resonators';
 import { TEAM_ECHOES, TEAM_SETS, TEAM_WEAPONS, echoBaseName } from './teammateGear';
 import { mainEchoEffects, sonataEffects } from './echoes';
 import { weaponEffects } from './weapons';
+import { computeStats } from '../damage/stats';
 
 /** Account-wide upgrades. Passive in game, so the stat screen includes them; a toggle for players who lack them. */
 export const ACCOUNT_EFFECTS: Effect[] = [{
@@ -43,7 +44,32 @@ export function collectEffects(build: Build, data: GameData): Effect[] {
   effects.push(...ACCOUNT_EFFECTS);
   (build.team ?? []).forEach((t, slot) => { if (t && t.characterId !== build.characterId) effects.push(...teammateEffects(t, slot, data, c.name)); });
   effects.push(...(build.extra ?? []));
-  return effects;
+  return oncePerGear(effects);
+}
+
+/**
+ * The same gear's buff from two Resonators counts once ("Effects of the same name cannot be stacked"): same weapon /
+ * set / echo, stat and trigger; the bigger one stays.
+ * shortcut: the one kept is timed from its own wielder only, upgrade to a union of both windows if a rotation needs it.
+ */
+function oncePerGear(effects: Effect[]): Effect[] {
+  const gear = (e: Effect) => e.group === 'weapon' || e.group === 'echo' || /^t\d\.[swe]\./.test(e.id);
+  const key = (e: Effect) => `${e.source.replace(/^Teammate \d \([^)]+\) · /, '').replace(/ R\d$/, '')}|${e.mods.map((m) => m.key).join()}|${e.condition?.label ?? ''}`;
+  // whose gear it is: mine, or a teammate slot's (one weapon may give the same stat twice; that still counts)
+  const owner = (e: Effect) => e.id.match(/^t\d\./)?.[0] ?? '';
+  const best = new Map<string, Effect>();
+  for (const e of effects.filter(gear)) {
+    const b = best.get(key(e));
+    if (!b || (owner(b) !== owner(e) && e.mods[0]?.value > b.mods[0]?.value)) best.set(key(e), e);
+  }
+  return effects.filter((e) => !gear(e) || owner(best.get(key(e))!) === owner(e));
+}
+
+/** A teammate's own stat sheet (their gear and own buffs), once per build object. */
+const sheets = new WeakMap<Build, Record<string, number>>();
+function sheetOf(b: Build, data: GameData) {
+  if (!sheets.has(b)) sheets.set(b, computeStats(b, data, resolveEffects(collectEffects({ ...b, team: undefined }, data), b.conditions)).sheet);
+  return sheets.get(b)!;
 }
 
 /** Everything a teammate gives the on-field Resonator. Ids/keys are prefixed per slot ("t1.", "t2."). */
@@ -78,8 +104,12 @@ export function teammateEffects(given: Teammate, slot: number, data: GameData, o
   if (w) raw.push(...(TEAM_WEAPONS[w.name]?.(t.weapon!.rank) ?? []));
   if (t.mainEcho) raw.push(...(TEAM_ECHOES[echoBaseName(t.mainEcho)] ?? []));
   if (t.set) raw.push(...(TEAM_SETS[t.set] ?? []));
+  // a buff that scales with a stat scales with the teammate's own (Suisui's Energy Regen), not the receiver's; with no
+  // build of theirs to read, its max
+  const giver = given.build && sheetOf(given.build, data);
   const out: Effect[] = raw.map((e) => ({
     ...e,
+    mods: e.mods.some((m) => m.fromStat) ? e.mods.map(({ fromStat: f, ...m }) => (f ? { ...m, value: giver ? Math.min(f.max, Math.max(0, (giver[f.stat] - f.over) * f.per)) : f.max } : m)) : e.mods,
     id: prefix + e.id,
     group: 'team',
     source: `${who} · ${e.source}`,

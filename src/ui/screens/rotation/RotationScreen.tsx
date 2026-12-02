@@ -7,7 +7,7 @@ import { maxEnergyOf, simulate, type Rotation, type RotationStep } from '../../.
 import { teamBuild, useBuilds } from '../../../state/buildStore';
 import { ui } from '../../../strings/en';
 import { ELEMENT_COLOR } from '../../lib/theme';
-import { BackButton, Button, Modal, SectionTitle, Segmented, Select } from '../../components';
+import { BackButton, Button, Modal, SectionTitle, Select } from '../../components';
 import { AccountMenu } from '../../account/AccountMenu';
 import { EnemyTab } from './EnemyTab';
 import { OptimizeTab } from './OptimizeTab';
@@ -28,7 +28,6 @@ export function RotationScreen({ teamId }: { teamId: string }) {
   const { showTeam, saveRotation, deleteRotation, select, updateTeam } = useBuilds.getState();
   const [rotId, setRotId] = useState<string | null>(team?.rotation ?? null);
   const [panel, setPanel] = useState(useBuilds.getState().teamPanel);
-  const [optFor, setOptFor] = useState<number | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [hover, setHover] = useState<number | null>(null);
 
@@ -120,11 +119,7 @@ export function RotationScreen({ teamId }: { teamId: string }) {
         <EnemyTab enemy={team.enemy} onChange={(enemy) => updateTeam(teamId, (t) => ({ ...t, enemy }))} />
       </Modal>
       <Modal open={panel === 'optimize'} onClose={() => setPanel(null)} title={`${ui.optimizeBuilds} · ${team.name}`} wide>
-        <p className="mb-4 text-xs text-muted">{ui.optimizeNow}</p>
-        <div className="mb-4">
-          <Segmented options={members.map((m) => char(m).name)} value={Math.max(0, members.indexOf(optFor ?? members[0]))} onChange={(i) => setOptFor(members[i])} label={ui.optimizeBuilds} />
-        </div>
-        {memberBuilds[optFor ?? members[0]] && <OptimizeTab key={optFor ?? members[0]} build={memberBuilds[optFor ?? members[0]]} />}
+        <OptimizeTab members={members} builds={memberBuilds} rotation={rot} dps={result.dps} />
       </Modal>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22.5rem]">

@@ -3,6 +3,7 @@ import data from '../../data/current';
 import { computeDamage } from '../damage/damage';
 import { collectEffects, conditionMaxes } from '../effects';
 import { BUILDS } from './builds';
+import { defaultBuild } from '../../state/buildStore';
 import { uniformRes } from '../damage/enemy';
 
 const id = (name: string) => data.characters.find((c) => c.name === name)!.id;
@@ -106,5 +107,16 @@ describe('echo scores', () => {
     expect(echoScores(perfect, data)[0]!.score).toBeGreaterThan(90);
     expect(echoScores(junk, data)[0]!.score).toBeLessThan(1);
     expect(echoScores(junk, data)[0]!.grade).toBe('D');
+  });
+});
+
+describe('the same gear buff from two Resonators counts once', () => {
+  it('two Freeze Frames: one +24% team ATK, not two', () => {
+    const id = (n: string) => data.characters.find((c) => c.name === n)!.id;
+    const ff = data.weapons.find((w) => w.name === 'Freeze Frame')!.id;
+    const mate = (n: string) => ({ characterId: id(n), sequence: 0, custom: [], weapon: { id: ff, rank: 1 } });
+    const b = { ...defaultBuild(id('Lucilla')), weapon: { id: ff, rank: 1 }, team: [mate('Suisui'), mate('Hiyuki')] };
+    const atk = collectEffects(b, data).filter((e) => /Freeze Frame/.test(e.source) && e.mods.some((m) => m.key === 'atkPct') && /Glacio Chafe/.test(e.condition?.label ?? ''));
+    expect(atk).toHaveLength(1);
   });
 });

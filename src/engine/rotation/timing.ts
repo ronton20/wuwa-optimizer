@@ -1,7 +1,7 @@
 import type { Character, GameData } from '../../data/types';
 import type { Build, Effect } from '../types';
 import type { GameEvent, Move, TimingKind } from './machine';
-import { RECORDED_TIMES, STATUS_ROWS } from '../resonators';
+import { KITS, RECORDED_TIMES, STATUS_ROWS } from '../resonators';
 import { STATUS_NAMES } from '../enums';
 import { KIT_INFLICTS, type Mark as Status } from './status';
 
@@ -91,6 +91,12 @@ function sourceText(e: Effect, data?: GameData): string {
   return '';
 }
 
+/** sourceText, plus main echoes from a teammate (source = the echo's name, "Phantom: " or not). */
+function gearText(e: Effect, data?: GameData): string {
+  const name = e.source.replace(/^Teammate \d \([^)]+\) · /, '');
+  return sourceText(e, data) || (data?.echoes.find((x) => x.name.replace(/^Phantom:\s*/, '') === name)?.skill?.description ?? '');
+}
+
 const PHRASE: Record<GameEvent, RegExp> = {
   liberation: /Resonance Liberation/i, skill: /Resonance Skill/i, intro: /Intro Skill/i, outro: /Outro Skill/i,
   echo: /Echo Skill/i, heavy: /Heavy Attack/i, basic: /Basic Attack|Normal Attack/i, forte: /Forte/i,
@@ -140,6 +146,14 @@ export function timedRule(e: Effect, owner: Character | undefined, data?: GameDa
   }
   if (!e.condition || e.condition.kind !== 'toggle') return undefined;
   const fromTeammate = /^t\d\./.test(e.id);
+  // a teammate's set / main echo / weapon (teammateGear.ts): the action its text starts with ("Outro after Echo Skill: …"
+  // is the Outro), "incoming" / "next Resonator" = only the one switching in, the duration from the game text
+  if (fromTeammate && /^t\d\.[swe]\./.test(e.id)) {
+    const on = eventsOf(e.text.split(':')[0]).slice(0, 1);
+    const text = gearText(e, data);
+    const seconds = on.length ? secondsFor(text, on) ?? secondsIn(text) : undefined;
+    if (seconds) return { on, seconds, ...(on[0] === 'outro' && /\b(incoming|next) Resonator/i.test(`${e.text} ${text}`) ? { incomingOnly: true } : {}) };
+  }
   const outroText = owner?.skills.find((s) => s.kind === 'Outro')?.description ?? '';
   if (fromTeammate && (/\bOutro\b/.test(e.source) || /\bOutro\b/i.test(e.condition.label))) {
     // Most Outro buffs (supports especially) run their full time whoever is on the field; ones for "the incoming
@@ -156,6 +170,8 @@ export function timedRule(e: Effect, owner: Character | undefined, data?: GameDa
   if (status) {
     const who = status.team || status.target ? team() : [owner?.name];
     const statuses = status.statuses.filter((s) => who.some((n) => inflicts(n, s)));
+    // nobody who could set it off inflicts it: off when every one of them is modelled, else the toggle decides
+    if (build && !statuses.length && who.every((n) => n && KITS[n])) return { on: [], seconds: 0 };
     if (!build || !statuses.length) return undefined;
     if (status.target) return { on: [], seconds: 0, whileOn: statuses };
     const seconds = secondsIn(e.text) ?? (sq ? secondsIn(owner?.sequences?.[Number(sq[1]) - 1]?.description ?? '') : undefined)

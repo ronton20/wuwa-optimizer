@@ -19,6 +19,6 @@ export const team: TeamEffect[] = [
     seq: 2, id: 's2', group: Group.Team, source: Sequence.S2,
     text: 'Against Interfered Marker: Crit. DMG (max at Mornye Energy Regen ≥ 260%)',
     condition: toggle('Target has Interfered Marker'),
-    mods: [{ key: Stat.CritDmg, value: 32 }],
+    mods: [{ key: Stat.CritDmg, value: 0, fromStat: { stat: Stat.EnergyRegen, over: 100, per: 0.2, max: 32 } }],
   },
 ];

@@ -1,30 +1,24 @@
-import type { GameData, SkillKind, StatKey } from '../../data/types';
+import type { GameData, StatKey } from '../../data/types';
 import { computeDamage } from '../damage/damage';
 import { mainEchoEffects } from '../effects/echoes';
-import { collectEffects, resolveEffects } from '../effects';
-import { mechanicsOf, type Mechanic } from '../effects/mechanics';
-import type { Build, EchoPiece, Effect } from '../types';
+import { simulate, type Rotation } from '../rotation/sim';
+import type { Build, EchoPiece } from '../types';
 
 /**
- * Build optimizer: for one damage row, tries weapons, sets, the main echo and every main-stat combination,
- * keeping the player's substats on their slots and everything else (team, buffs, enemy) as set.
+ * Build optimizer for one Resonator: tries weapons, sets, the main echo and main-stat combinations, keeping the
+ * player's substats on their slots. What a build is worth is `value` (the team's rotation DPS: `teamValue`).
  *
  * Layout is always 4-3-3-1-1. Sets are either one 5-piece set, or a 3-piece set (main echo + both 3-costs)
  * with a 2-piece set on the 1-costs.
  */
 
-export interface OptimizeTarget { skillKind: SkillKind; row: string }
 export interface OptimizeOptions {
-  target: OptimizeTarget;
-  metric: 'crit' | 'avg';
   /** which weapons to try */
   weapons: 'all' | 'five' | 'mine';
   /** rank assumed for weapons other than the equipped one (the equipped one keeps its rank) */
   otherRank: number;
   /** which sets to try */
   sets: 'all' | 'mine';
-  /** what the team can trigger; conditional buffs needing anything else count as off */
-  can: Mechanic[];
   /** finalists that get the full main-stat search */
   finalists?: number;
 }
@@ -43,28 +37,46 @@ export interface Candidate {
   alsoSets?: number[];
   /** other main echoes that give the same result */
   alsoEchoes?: number[];
-  /** conditions of weapon / echo / set buffs this result counts on */
-  relies?: string[];
 }
 
 export interface OptimizeResult { current: number; best: Candidate[]; evaluated: number }
 
 const COSTS = [4, 3, 3, 1, 1] as const;
 
-/** Damage of the target row for a build (summed over its hits). */
-export function rowValue(build: Build, data: GameData, target: OptimizeTarget, metric: 'crit' | 'avg', disable?: (e: Effect) => boolean): number {
-  const { hits } = computeDamage(build, data, { noBreakdown: true, only: target, disable });
-  return hits.reduce((a, h) => a + (metric === 'crit' ? h.crit : h.avg) * h.count, 0);
+/**
+ * A team's rotation DPS with one member's gear swapped: `builds` are the members as the rotation sees them
+ * (`teamBuild`); linked teammates who follow that member's build get the new weapon and echoes too.
+ */
+export function teamValue(rotation: Pick<Rotation, 'steps' | 'freezeLiberation' | 'fullConcerto' | 'emptyEnergy'>, builds: Record<number, Build>, data: GameData) {
+  // the rotation played twice in a row: the second pass starts with the Energy the first one left
+  const loop = { ...rotation, steps: [...rotation.steps, ...rotation.steps] };
+  const short = (bs: Record<number, Build>, id: number) => simulate(loop, bs, data).moves
+    .filter((m) => m.step >= rotation.steps.length && m.char === id && m.warn.some((w) => w.startsWith('Not enough Resonance Energy'))).length;
+  const before = new Map<number, number>();
+  const er = (b: Build) => computeDamage(b, data, { noBreakdown: true, only: { skillKind: 'Outro', row: '' } }).stats.sheet.energyRegen;
+  return (b: Build) => {
+    const swapped = Object.fromEntries(Object.entries(builds).map(([id, x]) => [id, Number(id) === b.characterId ? b : {
+      // a linked teammate with no saved build of theirs yet follows the new one too (as it will once applied)
+      ...x, team: x.team?.map((t) => (t?.characterId === b.characterId && t.linked ? { ...t, build: { ...(t.build ?? { ...b, team: undefined }), weapon: b.weapon, echoes: b.echoes } } : t)),
+    }]));
+    const dps = simulate(rotation, swapped, data).dps;
+    // a build that can't repeat the rotation (runs out of Energy where the current build doesn't) is worth nothing;
+    // only less Energy Regen can do that
+    if (er(b) >= er(builds[b.characterId])) return dps;
+    if (!before.has(b.characterId)) before.set(b.characterId, short(builds, b.characterId));
+    return short(swapped, b.characterId) > before.get(b.characterId)! ? 0 : dps;
+  };
 }
 
-/** Main-stat choices worth trying for each cost (healing and off-element damage never help damage). */
-function mainChoices(data: GameData, element: string): Record<4 | 3 | 1, StatKey[]> {
-  const ok = (s: StatKey) => s !== 'healing' && (!s.startsWith('dmg') || s === `dmg${element}`);
-  return {
-    4: data.echoStats.main['4'].map((m) => m.stat).filter(ok),
-    3: data.echoStats.main['3'].map((m) => m.stat).filter(ok),
-    1: data.echoStats.main['1'].map((m) => m.stat).filter(ok),
+/** Main-stat choices worth trying for each cost: the ones that add anything to `value` (+10 of the stat, probed once). */
+function mainChoices(data: GameData, build: Build, value: (b: Build) => number, base: number): Record<4 | 3 | 1, StatKey[]> {
+  const gain = new Map<StatKey, boolean>();
+  const helps = (s: StatKey) => {
+    if (!gain.has(s)) gain.set(s, value({ ...build, extra: [...(build.extra ?? []), { id: 'probe', group: 'team', source: 'probe', text: '', mods: [{ key: s, value: 10 }] }] }) > base * (1 + 1e-9));
+    return gain.get(s)!;
   };
+  const of = (cost: '4' | '3' | '1') => { const all = data.echoStats.main[cost].map((m) => m.stat); const ok = all.filter(helps); return ok.length ? ok : all.slice(0, 1); };
+  return { 4: of('4'), 3: of('3'), 1: of('1') };
 }
 
 /** Every main-stat combination; the two 3-costs (and the two 1-costs) are interchangeable, so only unordered pairs. */
@@ -149,67 +161,61 @@ function weaponsToTry(data: GameData, build: Build, opts: OptimizeOptions): { id
 /**
  * Runs the search. `onProgress(done, total)` is called now and then (the worker forwards it to the UI).
  * Returns the best candidates, best first, with no two sharing weapon + sets + main echo.
+ *
+ * Staged, since one rotation takes milliseconds: main stats for the current gear, then each weapon and each set
+ * layout on their own, then the `keep` best weapons × the `keep` best layouts × their main echoes, then the full
+ * main-stat search for the finalists.
  */
-export function optimize(build: Build, data: GameData, opts: OptimizeOptions, onProgress?: (done: number, total: number) => void): OptimizeResult {
+export function optimize(build: Build, data: GameData, opts: OptimizeOptions, value: (b: Build) => number, onProgress?: (done: number, total: number) => void): OptimizeResult {
   const c = data.characters.find((x) => x.id === build.characterId)!;
-  const can = new Set(opts.can);
-  const disable = (e: Effect) => { const m = mechanicsOf(e); return m.length > 0 && !m.some((x) => can.has(x)); };
-  const value = (b: Build) => rowValue(b, data, opts.target, opts.metric, disable);
-  const choices = mainChoices(data, c.element);
-  const mainsList = allMains(choices);
+  const current = value(build);
+  const mainsList = allMains(mainChoices(data, build, value, current));
   let evaluated = 0;
   const score = (cand: Omit<Candidate, 'value'>): Candidate => { evaluated++; return { ...cand, value: value(applyCandidate(build, data, cand)) }; };
 
-  const current = value(build);
   const ownMain = build.echoes[0]?.echoId;
   const ownSets = layouts(data, { ...opts, sets: 'mine' }, build)[0] ?? [build.echoes[0]?.setId ?? 0, build.echoes[0]?.setId ?? 0];
   const weapons = weaponsToTry(data, build, opts);
   const sets = layouts(data, opts, build);
-  const finalists = opts.finalists ?? 12;
-  const total = mainsList.length + weapons.length * sets.reduce((a, s) => a + mainEchoes(data, s[0], c.id, ownMain).length, 0) + finalists * mainsList.length;
-  let tick = 0;
-  const progress = () => { if (onProgress && ++tick % 25 === 0) onProgress(evaluated, total); };
+  const finalists = opts.finalists ?? 8;
+  const keep = 6;
+  const echoesFor = (s: [number, number]) => mainEchoes(data, s[0], c.id, ownMain);
+  const total = mainsList.length + weapons.length + sets.reduce((a, s) => a + echoesFor(s).length, 0) + keep * keep * 2 + finalists * mainsList.length;
+  const progress = () => onProgress?.(evaluated, total);
+  const best = (list: Candidate[], n: number) => [...list].sort((a, b) => b.value - a.value).slice(0, n);
 
   // 1. best mains for the current weapon / sets / main echo
-  const start = { weapon: build.weapon, sets: ownSets as [number, number], mainEchoId: ownMain ?? mainEchoes(data, ownSets[0], c.id)[0] };
-  let seedMains = mainsList[0];
-  let seedBest = -1;
-  for (const m of mainsList) { const r = score({ ...start, mains: m }); progress(); if (r.value > seedBest) { seedBest = r.value; seedMains = m; } }
+  const start = { weapon: build.weapon, sets: ownSets as [number, number], mainEchoId: ownMain ?? echoesFor(ownSets as [number, number])[0] };
+  const mains = best(mainsList.map((m) => score({ ...start, mains: m })), 1)[0].mains;
+  progress();
 
-  // 2. every weapon × set layout × main echo with those mains
+  // 2. weapons and set layouts on their own, then the best of each together with every main echo of the set
+  const topWeapons = best(weapons.map((weapon) => score({ ...start, weapon, mains })), keep).map((x) => x.weapon);
+  progress();
+  // each layout with its best main echo: one weak echo mustn't hide a set
+  const topSets = best(sets.map((s) => best(echoesFor(s).map((mainEchoId) => score({ ...start, sets: s, mainEchoId, mains })), 1)[0]), keep).map((x) => x.sets);
+  progress();
   const coarse: Candidate[] = [];
-  for (const weapon of weapons) {
-    for (const s of sets) {
-      for (const mainEchoId of mainEchoes(data, s[0], c.id, ownMain)) { coarse.push(score({ weapon, sets: s, mainEchoId, mains: seedMains })); progress(); }
-    }
-  }
-  coarse.sort((a, b) => b.value - a.value);
+  for (const weapon of topWeapons) for (const s of topSets) for (const mainEchoId of echoesFor(s)) coarse.push(score({ weapon, sets: s, mainEchoId, mains }));
+  progress();
 
   // 3. full main-stat search for the finalists
-  const best: Candidate[] = [];
-  for (const f of coarse.slice(0, finalists)) {
-    let top: Candidate = f;
-    for (const m of mainsList) { const r = score({ ...f, mains: m }); progress(); if (r.value > top.value) top = r; }
-    best.push(top);
+  const found: Candidate[] = [];
+  for (const f of best(coarse, finalists)) {
+    found.push(best([f, ...mainsList.map((m) => score({ ...f, mains: m }))], 1)[0]);
+    progress();
   }
-  best.sort((a, b) => b.value - a.value);
+  found.sort((a, b) => b.value - a.value);
 
   // results that only differ by an equivalent 2-piece set are one result
   const merged: Candidate[] = [];
   const same = (a: Candidate, b: Candidate) => a.weapon.id === b.weapon.id && a.mains.join() === b.mains.join() && Math.abs(a.value - b.value) <= a.value * 1e-6;
-  for (const b of best) {
+  for (const b of found) {
     const twinSet = merged.find((m) => same(m, b) && m.mainEchoId === b.mainEchoId && m.sets[0] === b.sets[0] && m.sets[0] !== m.sets[1]);
     const twinEcho = merged.find((m) => same(m, b) && m.sets.join() === b.sets.join());
     if (twinSet) (twinSet.alsoSets ??= []).push(b.sets[1]);
     else if (twinEcho) (twinEcho.alsoEchoes ??= []).push(b.mainEchoId);
     else merged.push({ ...b });
-  }
-  // what each result counts on (weapon / echo / set conditions that are on)
-  for (const m of merged) {
-    const b = applyCandidate(build, data, m);
-    const active = resolveEffects(collectEffects(b, data), b.conditions).filter((a) => a.level > 0 && !disable(a.effect)
-      && (a.effect.group === 'weapon' || a.effect.group === 'echo') && a.effect.condition);
-    m.relies = [...new Set(active.map((a) => a.effect.condition!.label))];
   }
   onProgress?.(total, total);
   return { current, best: merged, evaluated };

@@ -79,7 +79,7 @@ src/engine/          damage engine, pure TypeScript (index.ts: the public API)
   rotation/          machine.ts (machine building blocks: types, mk/ref, BASE_BUTTONS, JUMP, genericMachine),
                      machineFor.ts, sim.ts (rotation simulator), timing.ts (action times, timed buffs),
                      status.ts (Negative Statuses on the target: stacks, ticks, Glacio Bite, Snow Rust)
-  optimizer/         optimizer.ts (single-hit optimizer: weapon, sets, main stats) + its Web Worker, statWeights.ts
+  optimizer/         optimizer.ts (weapon, sets, main stats scored by team rotation DPS) + its Web Worker, statWeights.ts
 src/state/           buildStore.ts (Zustand, persisted: builds, bank, saved, teams, rotations), share.ts
                      merge.ts (sign-in merge of browser + cloud: per build / saved / team / rotation conflicts, split
                      diff); the dialog is ui/components/MergeDialog.tsx
@@ -146,7 +146,11 @@ a `t{n}.` prefix on their ids and keys. Linked teammates follow the owner's own 
   `KIT_INFLICTS`: Chisa's Unseen Snare → Havoc Bane on any hit, once every 2s / 1s at S4); stack buffs: "X stacks on the
   target" = the status's stacks, and weapons / sets with `stackOn` (events, duration, cooldown via `v(i)` from the text;
   one gain per move). One buff per duration: a passive giving two buffs that last differently is two effects (Freeze
-  Frame). Everything else (kit stacks / forms: their machines; shields, HP, healing, Tune Strain, dodges) follows its
+  Frame). Teammates' gear buffs (`teammateGear.ts`) are timed from their text's action ("Outro: …" = the incoming
+  Resonator only) and the game text's duration; a status-triggered buff nobody in an all-modelled team inflicts is off;
+  the same gear buff from two Resonators counts once (`oncePerGear`). A teammate's buff with `fromStat` (ER-scaled support buffs:
+  Suisui, Lily, Mornye, Shorekeeper, Song of Feathered Trace) reads the giver's own stat sheet (`teammateEffects`;
+  max when the teammate has no build). Everything else (kit stacks / forms: their machines; shields, HP, healing, Tune Strain, dodges) follows its
   Buffs-tab toggle and is listed as "Other buffs counted".
 - **Swap cancel** (`RotationStep.cancel`): switching mid-animation; the move lands, takes no time; its cast Concerto
   ("Concerto Regen" rows) counts for the Outro, its hits' Concerto arrives after (Chisa's Eradication, checked).
@@ -171,7 +175,7 @@ a `t{n}.` prefix on their ids and keys. Linked teammates follow the owner's own 
 
 ## Status and what's next
 
-Done: 21 kits modelled (17 marked UNVERIFIED), all weapon passives / sets / main echoes, single-hit optimizer,
+Done: 21 kits modelled (17 marked UNVERIFIED), all weapon passives / sets / main echoes, team optimizer (rotation DPS),
 teams with linked builds, rotation screen with DPS, Concerto/Energy, timed buffs, buff lanes, main echo damage,
 Negative Status damage for all six statuses + Glacio Bite (game tables), 33 text-only hits for every Resonator.
 
@@ -215,7 +219,7 @@ The plan, in order:
    panel (`TeamSetup.tsx`: per-member toggles minus what the rotation times, custom buffs) + Enemy / Optimize
    modals. Store: `Team.conditions` (per member, over the build's own), `Team.enemy` (persist v1 moved build
    enemies into teams), `Team.custom` (`customEffect`: a timed one is an "After <action>" toggle the sim times),
-   `Team.rotation` (the chosen one). Left: the Optimize modal is still the old per-Resonator single-hit optimizer.
+   `Team.rotation` (the chosen one).
    Tabs redone after the owner's mock-ups (2026-12-02, `tests-support/new_design/`): Weapon 1/3 + 2/3 image tiles;
    Overview stats | art + stat sources | stacked echo cards; Echoes like the in-game menu (equipped strip | your echoes
    (the echo bank, step 3) | art | selected echo, editable, set icons); Skills in-game tree with the
@@ -233,7 +237,11 @@ The plan, in order:
    that build's echoes. Left: the cloud merge keeps both copies when one device equipped an echo another still has
    spare (bank items need a "moved/deleted" record); a "card echoes to the bank only" import; reading the in-game echo screen (screenshot OCR, any resolution: the owner plays at 2K; needs sample
    screenshots in tests-support/).
-4. Optimizer v2, per team: maximize team rotation DPS; rank upgrades across the team; pick from the echo bank;
+4. Optimizer v2, per team. First part done (2026-12-02): `optimize(build, data, opts, value)` scores by
+   `teamValue` (the team's rotation DPS, a member's gear swapped in, linked teammates follow it); staged search (main
+   stats that add nothing are skipped, best 6 weapons × best 6 layouts, 8 finalists); one worker per member; the
+   Optimize modal ranks each member's best 3 by team DPS. A build that runs out of Energy on a second pass of
+   the rotation (where the current one doesn't) scores 0. Left: pick from the echo bank;
    main echo of any cost; builds under 12 cost (e.g. Cartethyia); 4/3/3/1/1 and 4/4/1/1/1 with a 1-piece set plus
    two 2-piece sets. Echo values ("next roll worth", score) switch to rotation DPS here.
 5. Done (2026-11-29): Google login + cloud save (Supabase, one JSON row per user), tested on PC + mobile. Left: a

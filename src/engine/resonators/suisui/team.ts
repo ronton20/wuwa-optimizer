@@ -19,7 +19,7 @@ export const team: TeamEffect[] = [
     seq: 0, id: 'outro.shadows', group: Group.Team, source: Outro.RipplingWaters,
     text: '400+ Floral Epistle: Reflecting Shadows — more DMG (0.2% per 1% of Suisui\'s Energy Regen over 200%, max 12%)',
     condition: toggle('Reflecting Shadows (400+ Floral Epistle)'),
-    mods: [{ key: Mod.Amplify, value: 12 }],
+    mods: [{ key: Mod.Amplify, value: 0, fromStat: { stat: Stat.EnergyRegen, over: 200, per: 0.2, max: 12 } }],
   },
   {
     seq: 2, id: 's2', group: Group.Team, source: Sequence.S2,
@@ -45,6 +45,6 @@ export const team: TeamEffect[] = [
     seq: 0, id: 'outro.mist', group: Group.Team, source: Outro.RipplingWaters,
     text: '600 Floral Epistle: Undulating Mist ATK (max at Suisui Energy Regen ≥ 260%)',
     condition: toggle('Undulating Mist (600 Floral Epistle)', { on: false }),
-    mods: [{ key: Stat.AtkPct, value: 50 }],
+    mods: [{ key: Stat.AtkPct, value: 0, fromStat: { stat: Stat.EnergyRegen, over: 200, per: 0.1 / 0.12, max: 50 } }],
   },
 ];

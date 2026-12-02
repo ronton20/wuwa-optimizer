@@ -19,12 +19,12 @@ export const team: TeamEffect[] = [
     seq: 0, id: 'inner', group: Group.Team, source: Liberation.InnerStellarealm,
     text: 'Crit. Rate (max at Shorekeeper Energy Regen ≥ 250%)',
     condition: toggle('Inner Stellarealm (or Supernal)'),
-    mods: [{ key: Stat.CritRate, value: 12.5 }],
+    mods: [{ key: Stat.CritRate, value: 0, fromStat: { stat: Stat.EnergyRegen, over: 0, per: 0.05, max: 12.5 } }],
   },
   {
     seq: 0, id: 'supernal', group: Group.Team, source: Liberation.SupernalStellarealm,
     text: 'Crit. DMG (max at Shorekeeper Energy Regen ≥ 250%)',
     condition: toggle('Supernal Stellarealm'),
-    mods: [{ key: Stat.CritDmg, value: 25 }],
+    mods: [{ key: Stat.CritDmg, value: 0, fromStat: { stat: Stat.EnergyRegen, over: 0, per: 0.1, max: 25 } }],
   },
 ];
