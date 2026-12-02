@@ -34,6 +34,8 @@ jobs:
           # public by design (row-level security guards the data); unset = site works without sign-in
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          # Google OAuth client ID (public); unset = sign-in redirects through Supabase instead of Google's button
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

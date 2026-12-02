@@ -42,6 +42,7 @@ export function collectEffects(build: Build, data: GameData): Effect[] {
   effects.push(...characterEffects(c.name, build.sequence).filter((e) => !(e.source.startsWith('Inherent') && offInherents.some((n) => e.source.includes(n)))));
   effects.push(...ACCOUNT_EFFECTS);
   (build.team ?? []).forEach((t, slot) => { if (t && t.characterId !== build.characterId) effects.push(...teammateEffects(t, slot, data, c.name)); });
+  effects.push(...(build.extra ?? []));
   return effects;
 }
 

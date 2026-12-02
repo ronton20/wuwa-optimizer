@@ -5,7 +5,8 @@ import type { SkillKind, StatKey } from '../../data/types';
 import { computeDamage, rollValues } from '../../engine';
 import { MECHANICS, teamMechanics, type Mechanic } from '../../engine/effects/mechanics';
 import { applyCandidate, type Candidate, type OptimizeOptions, type OptimizeResult, type OptimizeTarget } from '../../engine/optimizer/optimizer';
-import { useBuild, useBuilds } from '../../state/buildStore';
+import { useBuilds } from '../../state/buildStore';
+import type { Build } from '../../engine/types';
 import { useSettings } from '../../state/settings';
 import { SKILL_LABEL, STAT_LABEL } from '../../strings/en';
 import { Segmented, SectionTitle } from '../components/kit';
@@ -16,8 +17,8 @@ const shortStat = (k: StatKey) => STAT_LABEL[k].replace(/ DMG Bonus$/, ' DMG').r
 const RANKS = ['R1', 'R2', 'R3', 'R4', 'R5'];
 
 /** Search for the best main stats, set, main echo and weapon for one damage row. */
-export function OptimizeTab({ characterId }: { characterId: number }) {
-  const build = useBuild(characterId);
+export function OptimizeTab({ build }: { build: Build }) {
+  const characterId = build.characterId;
   const update = useBuilds((s) => s.update);
   const { focus, setFocus } = useSettings();
 

@@ -2,19 +2,29 @@ import { create } from 'zustand';
 import type { CloudBackend, CloudUser } from './backend';
 import { useBuilds } from '../state/buildStore';
 import { useSettings } from '../state/settings';
-import { snapshot, applySnapshot, sameData, type Snapshot } from '../state/snapshot';
-import { ui } from '../strings/en';
+import { snapshot, applySnapshot, type Snapshot } from '../state/snapshot';
+import { conflictsOf, mergeSnapshots, stableJson, type Conflict, type Side } from '../state/merge';
 
 export const useCloud = create<{ user: CloudUser | null; error: string | null }>(() => ({ user: null, error: null }));
 
+/** Conflicts waiting for the user (the merge dialog shows them) and where their answers go. */
+export const useMerge = create<{ conflicts: Conflict[]; done?: (picks: Record<string, Side>) => void }>(() => ({ conflicts: [] }));
+export type Resolve = (conflicts: Conflict[]) => Promise<Record<string, Side>>;
+const askDialog: Resolve = (conflicts) => new Promise((resolve) => useMerge.setState({
+  conflicts,
+  done: (picks) => { useMerge.setState({ conflicts: [], done: undefined }); resolve(picks); },
+}));
+
 const SAVE_DELAY = 2000;
+const dataJson = (s: Snapshot) => stableJson({ ...s, exportedAt: 0 });
 
 /**
- * Keeps the signed-in user's data in the cloud. On sign-in: an empty account gets this browser's data; an account
- * with data replaces it here (asks first if this browser has builds that differ). After that, every change is saved
- * a moment later. Signed out, nothing leaves the browser.
+ * Keeps the signed-in user's data in the cloud. On sign-in the account's data and this browser's are merged: what
+ * only one side has is kept, and for each build / team / rotation that differs the user picks a side (`resolve`, the
+ * merge dialog). The result is saved to both. After that, every change is saved a moment later. Signed out, nothing
+ * leaves the browser.
  */
-export function startSync(backend: CloudBackend, ask: (q: string) => boolean = (q) => confirm(q)) {
+export function startSync(backend: CloudBackend, resolve: Resolve = askDialog) {
   let userId: string | null = null;
   let last = '';
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -22,7 +32,7 @@ export function startSync(backend: CloudBackend, ask: (q: string) => boolean = (
 
   const push = async () => {
     const s = snapshot();
-    const json = JSON.stringify({ ...s, exportedAt: 0 });
+    const json = dataJson(s);
     if (!userId || json === last) return;
     try { await backend.save(s); last = json; useCloud.setState({ error: null }); } catch (e) { fail(e); }
   };
@@ -31,13 +41,14 @@ export function startSync(backend: CloudBackend, ask: (q: string) => boolean = (
   const signedIn = async (user: CloudUser) => {
     try {
       const remote = (await backend.load()) as Snapshot | null;
-      const local = snapshot();
-      if (remote && !sameData(remote, local)) {
-        const localEmpty = !Object.keys(local.builds).length;
-        if (localEmpty || ask(ui.cloudReplaceLocal)) {
-          applySnapshot(remote);
-          last = JSON.stringify({ ...snapshot(), exportedAt: 0 });
-        }
+      if (remote) {
+        const conflicts = conflictsOf(snapshot(), remote);
+        const picks = conflicts.length ? await resolve(conflicts) : {};
+        if (userId !== user.id) return; // signed out (or switched) while deciding
+        const merged = mergeSnapshots(snapshot(), remote, (k) => picks[k] ?? 'local');
+        if (dataJson(merged) !== dataJson(snapshot())) applySnapshot(merged);
+        // the cloud already holds exactly this: don't send it back
+        if (dataJson(snapshot()) === dataJson(remote)) last = dataJson(snapshot());
       }
       if (userId === user.id) await push();
     } catch (e) { fail(e); }

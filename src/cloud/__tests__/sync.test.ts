@@ -49,16 +49,28 @@ describe('cloud sync', () => {
     stop();
   });
 
-  it('asks before replacing different local data; "no" keeps local and uploads it', async () => {
+  it('merges different Resonators from both sides without asking, and saves the result to the account', async () => {
     const remote = { ...snapshot(), builds: { 1205: defaultBuild(1205) } };
     useBuilds.getState().importAll({ builds: { 1108: defaultBuild(1108) } });
     const b = fake(remote);
-    const ask = vi.fn(() => false);
-    const stop = startSync(b, ask);
+    const stop = startSync(b, () => { throw new Error('should not ask'); });
     await b.login();
-    expect(ask).toHaveBeenCalledOnce();
-    expect(Object.keys(useBuilds.getState().builds)).toEqual(['1108']);
-    expect(b.saved).toHaveLength(1);
+    expect(Object.keys(useBuilds.getState().builds).sort()).toEqual(['1108', '1205']);
+    expect(Object.keys((b.saved[0] as ReturnType<typeof snapshot>).builds).sort()).toEqual(['1108', '1205']);
+    stop();
+  });
+
+  it('asks about a build both sides have differently, and keeps the side picked', async () => {
+    const remote = { ...snapshot(), builds: { 1108: { ...defaultBuild(1108), sequence: 6 } } };
+    useBuilds.getState().importAll({ builds: { 1108: defaultBuild(1108) } });
+    const b = fake(remote);
+    const resolve = vi.fn(async (c: { key: string }[]) => Object.fromEntries(c.map((x) => [x.key, 'cloud' as const])));
+    const stop = startSync(b, resolve);
+    await b.login();
+    expect(resolve.mock.calls[0][0].map((c) => c.key)).toEqual(['build:1108']);
+    expect(useBuilds.getState().builds[1108].sequence).toBe(6);
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(b.saved).toHaveLength(0); // the account already had exactly this
     stop();
   });
 

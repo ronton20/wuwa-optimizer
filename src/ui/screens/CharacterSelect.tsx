@@ -33,10 +33,12 @@ export function CharacterSelect() {
     <div className="space-y-10">
       <ImportCard />
 
+      <TeamsSection />
+
       {myChars.length > 0 && (
         <section>
           <Heading>{ui.myResonators}</Heading>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="-m-1 grid max-h-[36rem] gap-5 overflow-y-auto p-1 scroll-thin sm:grid-cols-2 lg:grid-cols-4">
             {myChars.map((c, i) => (
               <button key={c.id} onClick={() => select(c.id)} className="rounded-2xl text-left focus-visible:outline-2 focus-visible:outline-gold">
                 <CharacterCard c={c} index={i} />
@@ -45,8 +47,6 @@ export function CharacterSelect() {
           </div>
         </section>
       )}
-
-      {myChars.length > 0 && <TeamsSection />}
 
       <section>
         <Heading>{ui.allResonators}</Heading>
@@ -65,7 +65,7 @@ export function CharacterSelect() {
           ))}
         </div>
         {list.length === 0 ? <p className="text-sm text-muted">{ui.noMatches}</p> : (
-          <ul className="grid grid-cols-3 gap-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8">
+          <ul className="-m-1 grid max-h-[30rem] grid-cols-3 gap-3 overflow-y-auto p-1 scroll-thin sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8">
             {list.map((c, i) => {
               const src = img(`char:${c.id}`);
               const color = ELEMENT_COLOR[c.element];

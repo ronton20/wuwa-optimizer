@@ -9,6 +9,7 @@ import { useBuilds } from './state/buildStore';
 import { t, ui } from './strings/en';
 import { decodeBuild } from './state/share';
 import { AccountMenu } from './ui/components/AccountMenu';
+import { MergeDialog } from './ui/components/MergeDialog';
 
 /** #/c/1108 <-> selected character, so the back button and links work. */
 function useHashRoute() {
@@ -68,8 +69,10 @@ export default function App() {
   return (
     <>
       <StarField />
-      <div className={`mx-auto flex min-h-screen flex-col px-4 py-6 sm:px-6 ${wide ? 'max-w-[1500px]' : 'max-w-6xl py-10'}`}>
-        <div className="mb-3 flex justify-end"><AccountMenu /></div>
+      <MergeDialog />
+      <div className={`mx-auto flex min-h-screen flex-col px-4 py-6 sm:px-6 ${wide ? 'max-w-[1800px]' : 'max-w-6xl py-10'}`}>
+        {/* the character and rotation screens show it at the end of their own header */}
+        {!wide && <div className="mb-3 flex justify-end"><AccountMenu /></div>}
         {!wide && (
           <header className="mb-10 text-center">
             <motion.h1
@@ -92,7 +95,7 @@ export default function App() {
           </AnimatePresence>
         </main>
 
-        <footer className={`mt-12 space-y-2 text-center text-xs text-muted ${activeId ? 'mb-36 lg:mb-0' : ''}`}>
+        <footer className={`mt-12 space-y-2 text-center text-xs text-muted ${activeId ? 'mb-20 lg:mb-0' : ''}`}>
           <div className="ornament-rule mx-auto mb-4 max-w-sm" />
           <p className="tabular">{t.dataVersion(data.meta.gameVersion, data.meta.builtAt)}</p>
           <p>{t.disclaimer}</p>

@@ -28,3 +28,26 @@ describe('rotation DPS for a Resonator', () => {
     expect(better.dps).toBeGreaterThan(base.dps);
   });
 });
+
+describe('a team owns its fight setup', () => {
+  const builds = { [H]: defaultBuild(H), [L]: defaultBuild(L), [S]: defaultBuild(S) };
+  const lib: Rotation = { id: 'r', name: 'R', teamId: 'frost', steps: [{ char: H, button: 'basic' }, { char: H, button: 'liberation' }, { char: H, button: 'basic' }] };
+
+  it("its enemy and a custom buff for one member count; the builds aren't changed", () => {
+    const base = rotationDps(frost, lib, builds).dps;
+    const tougher = rotationDps({ ...frost, enemy: { level: 120, res: { Glacio: 40 } as never } }, lib, builds).dps;
+    expect(tougher).toBeLessThan(base);
+    const buffed = rotationDps({ ...frost, custom: [{ id: 'a', key: 'atkPct', value: 50, target: H }] }, lib, builds).dps;
+    expect(buffed).toBeGreaterThan(base);
+    expect(builds[H].extra).toBeUndefined();
+  });
+
+  it('a timed custom buff is up only after its action, for its seconds', () => {
+    const timed = { ...frost, custom: [{ id: 'a', key: 'atkPct' as const, value: 100, target: 'team' as const, on: 'liberation' as const, seconds: 30 }] };
+    const r = rotationDps(timed, lib, builds);
+    const base = rotationDps(frost, lib, builds);
+    expect(r.moves[0].damage).toBeCloseTo(base.moves[0].damage); // before the Liberation
+    expect(r.moves.at(-1)!.damage).toBeGreaterThan(base.moves.at(-1)!.damage * 1.2);
+    expect(r.lanes.some((l) => l.label.includes('Custom buff'))).toBe(true);
+  });
+});

@@ -9,7 +9,11 @@ import { actionTime, DEFAULT_TIMES, FROZEN_LIBERATION_TIME } from '../../engine/
 import type { Build } from '../../engine/types';
 import { teamBuild, useBuilds } from '../../state/buildStore';
 import { ui } from '../../strings/en';
-import { AnimatedNumber, SectionTitle, Toggle } from '../components/kit';
+import { AnimatedNumber, Modal, SectionTitle, Toggle } from '../components/kit';
+import { AccountMenu } from '../components/AccountMenu';
+import { EnemyTab } from '../tabs/EnemyTab';
+import { OptimizeTab } from '../tabs/OptimizeTab';
+import { TeamSetup } from './TeamSetup';
 import { echoImg, ELEMENT_COLOR, img } from '../theme';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -41,14 +45,16 @@ export function RotationScreen({ teamId }: { teamId: string }) {
   const allRotations = useBuilds((s) => s.rotations);
   const rotations = useMemo(() => allRotations.filter((r) => r.teamId === teamId), [allRotations, teamId]);
   const builds = useBuilds((s) => s.builds);
-  const { showTeam, saveRotation, deleteRotation, select } = useBuilds.getState();
-  const [rotId, setRotId] = useState<string | null>(null);
+  const { showTeam, saveRotation, deleteRotation, select, updateTeam } = useBuilds.getState();
+  const [rotId, setRotId] = useState<string | null>(team?.rotation ?? null);
+  const [panel, setPanel] = useState(useBuilds.getState().teamPanel);
+  const [optFor, setOptFor] = useState<number | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [hover, setHover] = useState<number | null>(null);
 
   const members = useMemo(() => team?.members ?? [], [team]);
   const color = useCallback((id: number) => { const i = members.indexOf(id); return i > 0 ? SLOT[i] : ELEMENT_COLOR[char(id).element]; }, [members]);
-  const memberBuilds = useMemo(() => Object.fromEntries(members.map((m) => [m, teamBuild(m, members, builds)])), [members, builds]);
+  const memberBuilds = useMemo(() => Object.fromEntries(members.map((m) => [m, teamBuild(m, members, builds, team)])), [members, builds, team]);
   const [fresh] = useState<Rotation>(() => ({ id: uid(), name: 'Rotation 1', teamId, steps: [], freezeLiberation: true }));
   const rot: Rotation = rotations.find((r) => r.id === rotId) ?? rotations[0] ?? fresh;
   const result = useMemo(() => simulate(rot, memberBuilds, data), [rot, memberBuilds]);
@@ -61,7 +67,9 @@ export function RotationScreen({ teamId }: { teamId: string }) {
     );
   }
 
-  const save = (patch: Partial<Rotation>) => { const next = { ...rot, ...patch }; saveRotation(next); setRotId(next.id); };
+  // the rotation shown is the one the team is measured by
+  const pick = (id: string | null) => { setRotId(id); updateTeam(teamId, (t) => ({ ...t, rotation: id ?? undefined })); };
+  const save = (patch: Partial<Rotation>) => { const next = { ...rot, ...patch }; saveRotation(next); if (next.id !== rotId) pick(next.id); };
   const setSteps = (steps: RotationStep[]) => save({ steps });
   const insertAt = selected === null ? rot.steps.length : selected + 1;
   const add = (charId: number, button: string) => {
@@ -84,7 +92,7 @@ export function RotationScreen({ teamId }: { teamId: string }) {
     setSteps(s); setSelected(j);
   };
   const patchStep = (i: number, patch: Partial<RotationStep>) => setSteps(rot.steps.map((s, j) => (j === i ? { ...s, ...patch } : s)));
-  const newRotation = () => { const r = { id: uid(), name: `Rotation ${rotations.length + 1}`, teamId, steps: [], freezeLiberation: true }; saveRotation(r); setRotId(r.id); setSelected(null); };
+  const newRotation = () => { const r = { id: uid(), name: `Rotation ${rotations.length + 1}`, teamId, steps: [], freezeLiberation: true }; saveRotation(r); pick(r.id); setSelected(null); };
 
   // where the next move goes: each Resonator's state, Concerto and Energy at that point
   const before = result.states[insertAt - 1];
@@ -112,7 +120,7 @@ export function RotationScreen({ teamId }: { teamId: string }) {
           {members.map((m, i) => <button key={m} onClick={() => select(m)} className="hover:text-ink" title={`Open ${char(m).name}'s build`}>{i > 0 && '· '}{char(m).name}</button>)}
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-2 text-sm">
-          <select value={rot.id} onChange={(e) => { setRotId(e.target.value); setSelected(null); }} aria-label="Rotation"
+          <select value={rot.id} onChange={(e) => { pick(e.target.value); setSelected(null); }} aria-label="Rotation"
             className="rounded-full border border-white/15 bg-night-900 px-3 py-1.5">
             {!rotations.some((r) => r.id === rot.id) && <option value={rot.id}>{rot.name}</option>}
             {rotations.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
@@ -120,11 +128,31 @@ export function RotationScreen({ teamId }: { teamId: string }) {
           <button onClick={() => { const n = prompt('Rotation name', rot.name); if (n) save({ name: n.trim() || rot.name }); }} className="rounded-full border border-white/15 px-3 py-1.5 text-muted hover:text-ink">Rename</button>
           <button onClick={newRotation} className="rounded-full border border-white/15 px-3 py-1.5 text-muted hover:text-ink">+ New</button>
           {rotations.some((r) => r.id === rot.id) && (
-            <button onClick={() => { if (confirm(`Delete ${rot.name}?`)) { deleteRotation(rot.id); setRotId(null); setSelected(null); } }} className="rounded-full border border-white/15 px-3 py-1.5 text-muted hover:text-fusion">Delete</button>
+            <button onClick={() => { if (confirm(`Delete ${rot.name}?`)) { deleteRotation(rot.id); pick(null); setSelected(null); } }} className="rounded-full border border-white/15 px-3 py-1.5 text-muted hover:text-fusion">Delete</button>
           )}
+          <span className="mx-1 h-5 w-px bg-white/15" />
+          <button onClick={() => setPanel('enemy')} className="rounded-full border border-white/15 px-3 py-1.5 text-muted hover:text-ink">{ui.teamEnemy}</button>
+          <button onClick={() => setPanel('optimize')} className="rounded-full border border-gold/50 bg-gold/10 px-3 py-1.5 text-gold-soft hover:border-gold">{ui.optimizeBuilds}</button>
+          <AccountMenu />
         </div>
       </div>
 
+      <Modal open={panel === 'enemy'} onClose={() => setPanel(null)} title={`${ui.teamEnemy} · ${team.name}`}>
+        <EnemyTab enemy={team.enemy} onChange={(enemy) => updateTeam(teamId, (t) => ({ ...t, enemy }))} />
+      </Modal>
+      <Modal open={panel === 'optimize'} onClose={() => setPanel(null)} title={`${ui.optimizeBuilds} · ${team.name}`} wide>
+        <p className="mb-4 text-xs text-muted">{ui.optimizeNow}</p>
+        <div className="mb-4 flex gap-2">
+          {members.map((m) => (
+            <button key={m} onClick={() => setOptFor(m)} aria-pressed={(optFor ?? members[0]) === m}
+              className={`rounded-full border px-3 py-1 text-sm ${(optFor ?? members[0]) === m ? 'border-gold text-ink' : 'border-white/15 text-muted hover:text-ink'}`}>{char(m).name}</button>
+          ))}
+        </div>
+        {memberBuilds[optFor ?? members[0]] && <OptimizeTab key={optFor ?? members[0]} build={memberBuilds[optFor ?? members[0]]} />}
+      </Modal>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="min-w-0 space-y-6">
       <Summary result={result} members={members} rot={rot} onSave={save} />
 
       {/* palette */}
@@ -163,6 +191,11 @@ export function RotationScreen({ teamId }: { teamId: string }) {
       </section>
 
       {rot.steps.length > 0 && <Timeline result={result} members={members} hover={hover} onHover={setHover} onSelect={setSelected} onRemove={removeAt} />}
+      </div>
+      <aside className="glass h-fit rounded-2xl p-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto scroll-thin">
+        <TeamSetup team={team} builds={memberBuilds} />
+      </aside>
+      </div>
     </div>
     </ColorCtx.Provider>
   );
@@ -362,7 +395,7 @@ function Strip({ rot, result, builds, selected, hover, onSelect, onHover, onRemo
   const ghost = drag && view(drag.from);
   return (
     <div>
-      <ol ref={olRef} className={`relative flex select-none flex-wrap items-center gap-y-3 ${drag ? 'cursor-grabbing' : ''}`}>
+      <ol ref={olRef} className={`relative flex max-h-64 select-none flex-wrap items-center gap-y-3 overflow-y-auto py-1 scroll-thin ${drag ? 'cursor-grabbing' : ''}`}>
         {order.map((i, pos) => {
           const { s, label, icon, warn } = view(i);
           // switch markers belong to the slot, not the circle: they stay put while circles slide past
@@ -474,7 +507,7 @@ function StepDetail({ i, step, moves, freeze, swap, onPatch, onRemove, onShift, 
           </div>
           {press && press.always.length > 0 && (
             <div>
-              <div className="mb-1 text-xs uppercase tracking-[0.18em] text-muted" title="Always on, or on by their toggle in each Resonator's Buffs tab">Other buffs counted</div>
+              <div className="mb-1 text-xs uppercase tracking-[0.18em] text-muted" title={ui.otherBuffsHint}>Other buffs counted</div>
               <ul className="flex flex-wrap gap-1.5">{press.always.map((b) => <li key={b} className="rounded-full border border-white/15 px-2 py-0.5 text-xs text-muted">{b}</li>)}</ul>
             </div>
           )}
@@ -524,7 +557,8 @@ function Timeline({ result, members, hover, onHover, onSelect, onRemove }: { res
   return (
     <section>
       <SectionTitle>Timeline</SectionTitle>
-      <div className="glass rounded-2xl p-4">
+      {/* a long rotation's lanes scroll here instead of stretching the page */}
+      <div className="glass max-h-[26rem] overflow-y-auto rounded-2xl p-4 scroll-thin">
         <div className="relative ml-56 h-4 text-[10px] text-muted">
           {ticks.map((t) => <span key={t} className="absolute -translate-x-1/2 tabular" style={{ left: pct(t) }}>{t}s</span>)}
         </div>

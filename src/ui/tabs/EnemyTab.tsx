@@ -1,18 +1,16 @@
 import type { Element } from '../../data/types';
 import { DEFAULT_ENEMY, defMultiplier, resMultiplier } from '../../engine';
 import type { Enemy } from '../../engine/types';
-import { useBuild, useBuilds } from '../../state/buildStore';
 import { SectionTitle } from '../components/kit';
 import { ELEMENT_COLOR } from '../theme';
 
 const ELEMENTS: Element[] = ['Glacio', 'Fusion', 'Electro', 'Aero', 'Spectro', 'Havoc', 'Physical'];
-export const enemyOf = (b: ReturnType<typeof useBuild>): Enemy => ({ level: b.enemy?.level ?? DEFAULT_ENEMY.level, res: { ...DEFAULT_ENEMY.res, ...b.enemy?.res } });
+export const enemyOf = (b: { enemy?: Enemy }): Enemy => ({ level: b.enemy?.level ?? DEFAULT_ENEMY.level, res: { ...DEFAULT_ENEMY.res, ...b.enemy?.res } });
 
-export function EnemyTab({ characterId }: { characterId: number }) {
-  const build = useBuild(characterId);
-  const update = useBuilds((s) => s.update);
-  const enemy = enemyOf(build);
-  const set = (patch: Partial<Enemy>) => update(characterId, (b) => ({ ...b, enemy: { ...enemyOf(b), ...patch } }));
+/** Level and resistances of the enemy a team fights. */
+export function EnemyTab({ enemy: given, onChange }: { enemy?: Enemy; onChange: (e: Enemy) => void }) {
+  const enemy = enemyOf({ enemy: given });
+  const set = (patch: Partial<Enemy>) => onChange({ ...enemy, ...patch });
   const isDefault = enemy.level === DEFAULT_ENEMY.level && ELEMENTS.every((el) => enemy.res[el] === DEFAULT_ENEMY.res[el]);
 
   return (

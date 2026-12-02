@@ -1,20 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { MAX_PINNED, useBuild, useBuilds, useSavedFor } from '../../state/buildStore';
+import { useBuild, useBuilds, useSavedFor } from '../../state/buildStore';
 import { rotationDps, rotationFor } from '../../state/rotationDps';
 import { shareUrl } from '../../state/share';
 import { ui } from '../../strings/en';
 
-/** "Builds" popover: save the current build under a name, load / echoes-only / compare / rename / delete saved ones. */
+/** "Builds" popover: save the current build under a name, load / echoes-only / rename / delete saved ones, each with its team rotation DPS. */
 export function BuildsMenu({ characterId }: { characterId: number }) {
   const build = useBuild(characterId);
   const saved = useSavedFor(characterId);
-  const { saveAs, loadSaved, togglePin, renameSaved, deleteSaved, pinned, teams, mainTeam, rotations, builds } = useBuilds();
+  const { saveAs, loadSaved, renameSaved, deleteSaved, teams, mainTeam, rotations, builds } = useBuilds();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
-  const pinnedHere = pinned.filter((p) => saved.some((s) => s.id === p));
   // each saved build in this Resonator's team rotation, next to the current build (only while the menu is open)
   const dps = useMemo(() => {
     const found = open ? rotationFor(characterId, { teams, mainTeam, rotations }) : undefined;
@@ -43,7 +42,6 @@ export function BuildsMenu({ characterId }: { characterId: number }) {
         className={`flex h-9 items-center gap-2 rounded-full border px-3 text-sm transition ${open ? 'border-[var(--accent)]' : 'border-white/15 hover:border-gold'}`}>
         {ui.builds}
         {saved.length > 0 && <span className="rounded-full bg-white/10 px-1.5 text-[11px] tabular">{saved.length}</span>}
-        {pinnedHere.length > 0 && <span className="text-[11px] text-[var(--accent)]">◆{pinnedHere.length}</span>}
       </button>
       <AnimatePresence>
         {open && (
@@ -59,13 +57,11 @@ export function BuildsMenu({ characterId }: { characterId: number }) {
             <div className="my-3 h-px bg-white/10" />
             {saved.length === 0 ? <p className="text-xs text-muted">{ui.noSaved}</p> : (
               <>
-                <p className="mb-2 text-[11px] text-muted">{ui.pinHint(MAX_PINNED)}</p>
                 {dps && <p className="mb-2 text-[11px] text-muted">{ui.savedDpsHint(Math.round(dps.live).toLocaleString())}</p>}
                 <ul className="max-h-[50vh] space-y-2 overflow-y-auto pr-1 scroll-thin">
                   {saved.map((s) => {
-                    const pin = pinned.indexOf(s.id);
                     return (
-                      <li key={s.id} className={`rounded-lg border p-2 ${pin >= 0 ? 'border-[var(--accent)]/60 bg-white/5' : 'border-white/10'}`}>
+                      <li key={s.id} className="rounded-lg border border-white/10 p-2">
                         <div className="mb-1.5 flex items-center gap-2">
                           {editing === s.id ? (
                             <input autoFocus defaultValue={s.name} maxLength={40} onBlur={(e) => { renameSaved(s.id, e.target.value); setEditing(null); }}
@@ -73,7 +69,7 @@ export function BuildsMenu({ characterId }: { characterId: number }) {
                               className="min-w-0 flex-1 rounded border border-white/15 bg-black/30 px-2 py-0.5 text-sm" />
                           ) : (
                             <button className="min-w-0 flex-1 truncate text-left text-sm" title={ui.rename} onClick={() => setEditing(s.id)}>
-                              {pin === 0 && <span className="text-[var(--accent)]">◆ </span>}{s.name}
+                              {s.name}
                             </button>
                           )}
                           <span className="shrink-0 text-[10px] text-muted">S{s.build.sequence} · {new Date(s.savedAt).toLocaleDateString()}</span>
@@ -82,9 +78,6 @@ export function BuildsMenu({ characterId }: { characterId: number }) {
                         <div className="flex flex-wrap gap-1.5">
                           <button className={btn} onClick={() => loadSaved(s.id, 'all')}>{ui.load}</button>
                           <button className={btn} onClick={() => loadSaved(s.id, 'echoes')}>{ui.echoesOnly}</button>
-                          <button className={`${btn} ${pin >= 0 ? 'border-[var(--accent)] text-[var(--accent)]' : ''}`} onClick={() => togglePin(s.id)} aria-pressed={pin >= 0}>
-                            {pin >= 0 ? `◆ ${ui.unpin}` : ui.pin}
-                          </button>
                           <button className={`${btn} ml-auto text-muted hover:!border-[#ff6b8b] hover:text-[#ff6b8b]`} onClick={() => { if (confirm(`${ui.delete} "${s.name}"?`)) deleteSaved(s.id); }}>{ui.delete}</button>
                         </div>
                       </li>

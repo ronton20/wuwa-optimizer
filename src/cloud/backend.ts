@@ -9,6 +9,9 @@ export interface CloudBackend {
   onUser(cb: (user: CloudUser | null) => void): () => void;
   /** Starts the Google sign-in (may leave the page and come back). */
   signIn(): Promise<void>;
+  /** When set: draws Google's own sign-in button into `el` instead (its popup names this site, not the backend's
+   *  address). Sign-in errors go to `onError`. */
+  renderSignInButton?(el: HTMLElement, onError: (message: string) => void): void;
   signOut(): Promise<void>;
   /** The signed-in user's saved data, or null if they have none yet. */
   load(): Promise<unknown | null>;

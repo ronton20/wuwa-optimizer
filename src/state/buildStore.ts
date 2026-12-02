@@ -4,7 +4,8 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import data from '../data/current';
 import { signatureOf } from '../engine/resonators';
-import type { Build, Teammate } from '../engine/types';
+import type { GameEvent } from '../engine/rotation/machine';
+import type { Build, Effect, Enemy, ModKey, Teammate } from '../engine/types';
 
 /** Starting build for a character nobody has built yet: S0, signature weapon (or a 5★ of its type) at R1, no echoes. */
 export function defaultBuild(characterId: number): Build {
@@ -25,12 +26,50 @@ export function linkTeam(b: Build, builds: Builds): Build {
  * A team member's build as the rotation sees it: their teammates are the other team members
  * (kept as set if the build already has them, otherwise following my builds).
  */
-export function teamBuild(id: number, members: number[], builds: Builds): Build {
+export function teamBuild(id: number, members: number[], builds: Builds, of?: Pick<Team, 'conditions' | 'enemy' | 'custom'>): Build {
   const b = builds[id] ?? defaultBuild(id);
   const others = members.filter((m) => m !== id);
   const has = (m: number) => b.team?.some((t) => t?.characterId === m);
   const team = others.every(has) ? b.team : [0, 1].map((i) => (others.at(i) !== undefined ? (b.team?.find((t) => t?.characterId === others[i]) ?? linkedMate(others[i], builds)) : null));
-  return linkTeam({ ...b, team }, builds);
+  // the team's own toggles / enemy / custom buffs on top; the build's own stay the defaults (older saves kept them there)
+  const custom = (of?.custom ?? []).filter((x) => x.value && (x.target === 'team' || x.target === id)).map(customEffect);
+  return linkTeam({
+    ...b, team,
+    conditions: { ...b.conditions, ...of?.conditions?.[id] },
+    // in a team only the team's enemy counts (missing = the default)
+    ...(of ? { enemy: of.enemy } : {}),
+    ...(custom.length ? { extra: custom } : {}),
+  }, builds);
+}
+
+/** A buff the player adds to a team (ToA floor buffs…): always on, or for some seconds after an action of its target. */
+export interface CustomBuff {
+  id: string;
+  key: ModKey;
+  /** percent, or flat for flat stats (as the Buffs tab shows it) */
+  value: number;
+  /** one Resonator, or every member (each from their own action) */
+  target: number | 'team';
+  on?: GameEvent;
+  seconds?: number;
+  label?: string;
+}
+
+/** The action names the rotation's timing reads back from a condition's label ("After Resonance Liberation"). */
+export const EVENT_LABEL: Record<GameEvent, string> = {
+  basic: 'Basic Attack', heavy: 'Heavy Attack', skill: 'Resonance Skill', liberation: 'Resonance Liberation',
+  echo: 'Echo Skill', intro: 'Intro Skill', outro: 'Outro Skill', forte: 'Forte Circuit',
+};
+
+/** As an effect: a timed one is a toggle "After <action>" whose text says "for Ns", so the rotation times it like any other. */
+export function customEffect(x: CustomBuff): Effect {
+  const name = x.label?.trim() || 'Custom buff';
+  const timed = x.on && x.seconds ? ` for ${x.seconds}s after ${EVENT_LABEL[x.on]}` : '';
+  return {
+    id: `custom.${x.id}`, group: 'team', source: `Custom · ${name}`, text: `${name}${timed}`,
+    mods: [{ key: x.key, value: x.value }],
+    ...(timed ? { condition: { kind: 'toggle' as const, label: `After ${EVENT_LABEL[x.on!]}`, default: true } } : {}),
+  };
 }
 
 /** Never store an attached build: the teammate keeps following my build of that Resonator. */
@@ -39,8 +78,16 @@ function strip(b: Build): Build {
   return { ...b, team: b.team.map((t) => { if (!t?.build) return t; const rest = { ...t }; delete rest.build; return rest; }) };
 }
 
-/** A named team of three of my Resonators. */
-export interface Team { id: string; name: string; members: number[] }
+/** A named team of three of my Resonators, with the fight it's set up for. */
+export interface Team {
+  id: string; name: string; members: number[];
+  /** per member: toggles / stack counts for this team (over the build's own) */
+  conditions?: Record<number, Build['conditions']>;
+  enemy?: Enemy;
+  custom?: CustomBuff[];
+  /** the rotation that stands for the team (missing = its first with moves) */
+  rotation?: string;
+}
 
 /** Teammate entry that follows my build of that Resonator. */
 export const linkedMate = (characterId: number, builds: Builds, prev?: Teammate | null): Teammate =>
@@ -49,8 +96,6 @@ export const linkedMate = (characterId: number, builds: Builds, prev?: Teammate 
 /** A named copy of a build ("Crit set", "ER set"…), kept alongside the live build. */
 export interface SavedBuild { id: string; name: string; build: Build; savedAt: number }
 
-/** Compare: saved builds pinned next to the live one (the first pinned is the baseline). */
-export const MAX_PINNED = 2;
 
 interface State {
   builds: Builds;
@@ -58,7 +103,6 @@ interface State {
   past: Builds[];
   future: Builds[];
   saved: SavedBuild[];
-  pinned: string[];
   /** a build opened from a share link: edited in place of the character's own build until kept or discarded */
   shared: Build | null;
   select: (id: number | null) => void;
@@ -71,7 +115,6 @@ interface State {
   deleteSaved: (id: string) => void;
   /** load a saved build into the live one; 'echoes' only swaps the 5 echoes */
   loadSaved: (id: string, what: 'all' | 'echoes') => void;
-  togglePin: (id: string) => void;
   openShared: (b: Build) => void;
   /** 'replace' = becomes my build for that character, 'copy' = kept as a saved build */
   keepShared: (how: 'replace' | 'copy', name?: string) => void;
@@ -84,14 +127,23 @@ interface State {
   saveTeam: (team: Omit<Team, 'id'> & { id?: string }) => string;
   deleteTeam: (id: string) => void;
   setMainTeam: (id: string | null) => void;
+  updateTeam: (id: string, fn: (t: Team) => Team) => void;
   /** rotations, one or more per team */
   rotations: Rotation[];
   /** team whose rotation screen is open (not stored) */
   openTeam: string | null;
-  showTeam: (id: string | null) => void;
+  /** panel to open with it (Optimize Builds from the main page; not stored) */
+  teamPanel: TeamPanel | null;
+  showTeam: (id: string | null, panel?: TeamPanel) => void;
   saveRotation: (r: Rotation) => void;
   deleteRotation: (id: string) => void;
 }
+
+/** Older saves kept the enemy on each build: a team without one takes its first member's. */
+export const withTeamEnemies = (teams: Team[], builds: Builds): Team[] =>
+  teams.map((t) => (t.enemy ? t : { ...t, enemy: t.members.map((m) => builds[m]?.enemy).find(Boolean) }));
+
+export type TeamPanel = 'buffs' | 'enemy' | 'optimize';
 
 const HISTORY = 100;
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -110,7 +162,6 @@ export const useBuilds = create<State>()(
         past: [],
         future: [],
         saved: [],
-        pinned: [],
         shared: null,
         select: (id) => set({ activeId: id, ...(id ? { openTeam: null } : {}) }),
         update: (id, fn) => {
@@ -135,16 +186,12 @@ export const useBuilds = create<State>()(
           return id;
         },
         renameSaved: (id, name) => set({ saved: get().saved.map((s) => (s.id === id ? { ...s, name: name.trim() || s.name } : s)) }),
-        deleteSaved: (id) => set({ saved: get().saved.filter((s) => s.id !== id), pinned: get().pinned.filter((p) => p !== id) }),
+        deleteSaved: (id) => set({ saved: get().saved.filter((s) => s.id !== id) }),
         loadSaved: (id, what) => {
           const s = get().saved.find((x) => x.id === id);
           if (!s) return;
           const copy = structuredClone(s.build);
           get().update(s.build.characterId, (b) => (what === 'all' ? copy : { ...b, echoes: copy.echoes }));
-        },
-        togglePin: (id) => {
-          const { pinned } = get();
-          set({ pinned: pinned.includes(id) ? pinned.filter((p) => p !== id) : [...pinned, id].slice(-MAX_PINNED) });
         },
         openShared: (b) => set({ shared: b, activeId: b.characterId }),
         keepShared: (how, name) => {
@@ -155,7 +202,7 @@ export const useBuilds = create<State>()(
           set({ shared: null });
         },
         discardShared: () => set({ shared: null }),
-        importAll: (d) => set({ builds: d.builds ?? {}, saved: d.saved ?? [], teams: d.teams ?? [], mainTeam: d.mainTeam ?? null, rotations: d.rotations ?? [], pinned: [], past: [], future: [], shared: null }),
+        importAll: (d) => set({ builds: d.builds ?? {}, saved: d.saved ?? [], teams: withTeamEnemies(d.teams ?? [], d.builds ?? {}), mainTeam: d.mainTeam ?? null, rotations: d.rotations ?? [], past: [], future: [], shared: null }),
         teams: [],
         mainTeam: null,
         saveTeam: (team) => {
@@ -170,21 +217,30 @@ export const useBuilds = create<State>()(
           }
           commit(builds);
           const teams = get().teams.filter((t) => t.id !== id);
-          set({ teams: [...teams, { id, name: team.name.trim() || 'Team', members }], mainTeam: get().mainTeam ?? id });
+          const old = get().teams.find((t) => t.id === id);
+          set({ teams: [...teams, { ...old, id, name: team.name.trim() || 'Team', members }], mainTeam: get().mainTeam ?? id });
           return id;
         },
         rotations: [],
         openTeam: null,
-        showTeam: (id) => set({ openTeam: id, ...(id ? { activeId: null } : {}) }),
+        teamPanel: null,
+        showTeam: (id, panel) => set({ openTeam: id, teamPanel: panel ?? null, ...(id ? { activeId: null } : {}) }),
         saveRotation: (r) => set({ rotations: get().rotations.some((x) => x.id === r.id) ? get().rotations.map((x) => (x.id === r.id ? r : x)) : [...get().rotations, r] }),
         deleteRotation: (id) => set({ rotations: get().rotations.filter((r) => r.id !== id) }),
         deleteTeam: (id) => set({ rotations: get().rotations.filter((r) => r.teamId !== id), teams: get().teams.filter((t) => t.id !== id), mainTeam: get().mainTeam === id ? (get().teams.find((t) => t.id !== id)?.id ?? null) : get().mainTeam }),
         setMainTeam: (id) => set({ mainTeam: id }),
+        updateTeam: (id, fn) => set({ teams: get().teams.map((t) => (t.id === id ? fn(t) : t)) }),
       };
     },
     {
       name: 'wuwa-optimizer:builds:v1',
-      partialize: (s) => ({ builds: s.builds, activeId: s.activeId, saved: s.saved, pinned: s.pinned, teams: s.teams, mainTeam: s.mainTeam, rotations: s.rotations }),
+      version: 1,
+      // 0 → 1: the enemy moved from builds to teams
+      migrate: (old, from) => {
+        const s = old as Pick<State, 'builds' | 'teams'>;
+        return (from < 1 ? { ...s, teams: withTeamEnemies(s.teams ?? [], s.builds ?? {}) } : s) as State;
+      },
+      partialize: (s) => ({ builds: s.builds, activeId: s.activeId, saved: s.saved, teams: s.teams, mainTeam: s.mainTeam, rotations: s.rotations }),
       // storage can be unavailable (private mode); persist then quietly does nothing
     },
   ),

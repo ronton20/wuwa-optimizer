@@ -1,6 +1,7 @@
 // Small shared UI pieces: animated numbers, rich game text, pips, sliders, toggles, tabs.
 import { useEffect, useRef, type ReactNode } from 'react';
-import { animate, motion } from 'motion/react';
+import { AnimatePresence, animate, motion } from 'motion/react';
+import { ui } from '../../strings/en';
 
 /** Number that tweens to its new value; changed values flash gold briefly. */
 export function AnimatedNumber({ value, format = (n) => Math.floor(n).toLocaleString(), className = '' }: { value: number; format?: (n: number) => string; className?: string }) {
@@ -44,8 +45,9 @@ export function RichText({ text, className = '' }: { text: string; className?: s
 
 /** Row of selectable pips, e.g. weapon rank R1–R5. */
 export function Pips({ count, value, onChange, label }: { count: number; value: number; onChange: (v: number) => void; label: string }) {
+  // rotated squares are ~1.41× wider than their box: room between them and at the edges
   return (
-    <div role="radiogroup" aria-label={label} className="flex gap-2">
+    <div role="radiogroup" aria-label={label} className="flex gap-4 p-1.5">
       {Array.from({ length: count }, (_, i) => i + 1).map((n) => (
         <button
           key={n}
@@ -103,14 +105,23 @@ export function Segmented({ options, value, onChange, label }: { options: string
   );
 }
 
+/** A drawn + or −: text glyphs sit off-centre in round buttons (font metrics), lines don't. Size = font size. */
+export function PlusMinus({ minus = false, className = '' }: { minus?: boolean; className?: string }) {
+  return (
+    <svg viewBox="0 0 12 12" aria-hidden className={`h-[0.8em] w-[0.8em] ${className}`} stroke="currentColor" strokeWidth={1.6} strokeLinecap="round">
+      <path d="M2 6h8" />{!minus && <path d="M6 2v8" />}
+    </svg>
+  );
+}
+
 /** Stack count stepper. */
 export function Stepper({ value, max, onChange, label }: { value: number; max: number; onChange: (v: number) => void; label: string }) {
-  const btn = 'h-7 w-7 rounded-full border border-white/15 hover:border-[var(--accent)] disabled:opacity-30';
+  const btn = 'flex h-7 w-7 items-center justify-center rounded-full border border-white/15 hover:border-[var(--accent)] disabled:opacity-30';
   return (
     <div className="flex items-center gap-2" aria-label={label}>
-      <button className={btn} disabled={value <= 0} onClick={() => onChange(value - 1)} aria-label={`fewer ${label}`}>−</button>
+      <button className={btn} disabled={value <= 0} onClick={() => onChange(value - 1)} aria-label={`fewer ${label}`}><PlusMinus minus /></button>
       <span className="tabular w-12 text-center">{value}/{max}</span>
-      <button className={btn} disabled={value >= max} onClick={() => onChange(value + 1)} aria-label={`more ${label}`}>+</button>
+      <button className={btn} disabled={value >= max} onClick={() => onChange(value + 1)} aria-label={`more ${label}`}><PlusMinus /></button>
     </div>
   );
 }
@@ -122,5 +133,34 @@ export function SectionTitle({ children, right }: { children: ReactNode; right?:
       <div className="ornament-rule flex-1" />
       {right}
     </div>
+  );
+}
+
+/** A centred panel over the page; Escape or a click outside closes it. Without `onClose` it stays until its content
+ *  is done (a decision that can't be skipped). */
+export function Modal({ open, onClose, title, children, wide = false }: { open: boolean; onClose?: () => void; title: ReactNode; children: ReactNode; wide?: boolean }) {
+  useEffect(() => {
+    if (!open || !onClose) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-night-950/70 p-4 backdrop-blur-sm sm:p-10"
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(e) => { if (onClose && e.target === e.currentTarget) onClose(); }}>
+          <motion.div role="dialog" aria-modal aria-label={typeof title === 'string' ? title : undefined}
+            initial={{ y: 16, scale: 0.98 }} animate={{ y: 0, scale: 1 }} exit={{ y: 16, scale: 0.98 }} transition={{ type: 'spring', stiffness: 500, damping: 38 }}
+            className={`glass relative w-full rounded-2xl p-5 sm:p-6 ${wide ? 'max-w-5xl' : 'max-w-xl'}`}>
+            <div className="mb-4 flex items-center gap-3">
+              <h2 className="font-display text-lg tracking-wide">{title}</h2>
+              {onClose && <button onClick={onClose} aria-label={ui.close} className="ml-auto h-8 w-8 rounded-full border border-white/15 text-muted hover:border-gold hover:text-ink">×</button>}
+            </div>
+            {children}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

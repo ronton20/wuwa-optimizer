@@ -74,8 +74,12 @@ src/engine/          damage engine, pure TypeScript (index.ts: the public API)
                      status.ts (Negative Statuses on the target: stacks, ticks, Glacio Bite, Snow Rust)
   optimizer/         optimizer.ts (single-hit optimizer: weapon, sets, main stats) + its Web Worker, statWeights.ts
 src/state/           buildStore.ts (Zustand, persisted: builds, saved, teams, rotations), share.ts
+                     merge.ts (sign-in merge of browser + cloud: per build / saved / team / rotation conflicts, split
+                     diff); the dialog is ui/components/MergeDialog.tsx
 src/cloud/           backend.ts (the login + cloud-save interface), supabase.ts (its one implementation; swap
                      providers here), sync.ts (sign-in merge + debounced save); supabase/schema.sql, keepalive workflow
+                     Env (.env.local + GitHub repo variables): VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, and
+                     VITE_GOOGLE_CLIENT_ID (Google's own button + signInWithIdToken; unset = redirect via Supabase)
 src/import/          readCard.ts: WuwaBot card → build (tesseract.js OCR + icon matching)
 src/ui/              screens/ (CharacterSelect, BuildScreen, RotationScreen, TeamsSection), tabs/, components/
 ```
@@ -181,10 +185,17 @@ optimizing belong to a team, not to a Resonator. Owner's annotated mock-ups: git
   hosted backend: Supabase (`src/cloud/`), pinged twice a week by `.github/workflows/supabase-keepalive.yml`. Local storage stays the offline default.
 
 The plan, in order:
-1. Restructure the UI to the vision above: team-first main page, build-only character view, `+` import popup,
-   sonata cards row,
-   wider layout, rotation screen buffs panel (incl. custom buffs) + Enemy panel, per-team buffs / enemy in the
-   store (migrate saved builds' toggles and enemy into their teams).
+1. Mostly done (2026-12-01): team-first main page (team DPS + `Optimize Builds`), build-only character view, `+`
+   popup, sonata cards row, wider layout, Skills click behaviour + line damage breakdown, rotation screen Buffs
+   panel (`TeamSetup.tsx`: per-member toggles minus what the rotation times, custom buffs) + Enemy / Optimize
+   modals. Store: `Team.conditions` (per member, over the build's own), `Team.enemy` (persist v1 moved build
+   enemies into teams), `Team.custom` (`customEffect`: a timed one is an "After <action>" toggle the sim times),
+   `Team.rotation` (the chosen one). Left: the Optimize modal is still the old per-Resonator single-hit optimizer.
+   Tabs redone after the owner's mock-ups (2026-12-02, `tests-support/new_design/`): Weapon 1/3 + 2/3 image tiles;
+   Overview stats | art + stat sources | stacked echo cards; Echoes like the in-game menu (equipped strip | echo list
+   with a "+" placeholder for the echo bank | art | selected echo, editable, set icons); Skills in-game tree with the
+   details panel on the left and the Resonance Mode picker; Sequences ring + "what each sequence is worth" (team DPS
+   at S0–S6, the owner decides whether to keep it).
 2. Rotation accuracy: recorded timings, time the remaining toggle buffs (hit/debuff/stack triggers), confirm the
    Negative Status base, Havoc Bane's DEF cut on hits and the other stack-limit raises; hand-made machines for the
    other 10 modelled kits (skill `model-character`).

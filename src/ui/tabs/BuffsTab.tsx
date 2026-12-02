@@ -1,8 +1,8 @@
 import data from '../../data/current';
 import { collectEffects, conditionKey, conditionMaxes, hasKit, inMode, modeChoice, resolveEffects } from '../../engine';
 import { NOT_MODELLED, UNVERIFIED } from '../../engine/resonators';
-import type { Effect } from '../../engine/types';
-import { useBuild, useBuilds } from '../../state/buildStore';
+import { timedRule } from '../../engine/rotation/timing';
+import type { Build, Effect } from '../../engine/types';
 import { Segmented, SectionTitle, Stepper, Toggle } from '../components/kit';
 import { raiseText, valueLines } from '../effectText';
 import { ui } from '../../strings/en';
@@ -20,10 +20,11 @@ const shortSource = (src: string) => src.replace(/^Teammate \d \([^)]+\) · /, '
 interface Row { key: string; first: Effect; members: { effect: Effect; level: number }[] }
 interface ModeRow { key: string; mode: NonNullable<Effect['mode']>; section: Section; always: Effect[] }
 
-export function BuffsTab({ characterId }: { characterId: number }) {
-  const build = useBuild(characterId);
-  const update = useBuilds((s) => s.update);
-  const c = data.characters.find((x) => x.id === characterId)!;
+/** A build's toggles and stack counts. In a team's rotation, buffs the rotation times itself are left out. */
+export function BuffsTab({ build, onSet, rotation = false }: { build: Build; onSet: (key: string, v: boolean | number) => void; rotation?: boolean }) {
+  const c = data.characters.find((x) => x.id === build.characterId)!;
+  const ownerOf = (e: Effect) => { const m = e.id.match(/^t(\d)\./); return data.characters.find((x) => x.id === (m ? build.team?.[Number(m[1]) - 1]?.characterId : build.characterId)); };
+  const timed = (e: Effect) => rotation && !!timedRule(e, ownerOf(e), data);
 
   const effects = collectEffects(build, data);
   const maxes = conditionMaxes(effects, build.conditions);
@@ -33,7 +34,7 @@ export function BuffsTab({ characterId }: { characterId: number }) {
   // one row per condition: effects sharing a key share one control and list all their values
   const rows = new Map<string, Row>();
   for (const e of effects) {
-    if (!e.condition) continue;
+    if (!e.condition || timed(e)) continue;
     const key = conditionKey(e);
     const member = { effect: e, level: levels.get(e.id) ?? 0 };
     const row = rows.get(key);
@@ -53,11 +54,11 @@ export function BuffsTab({ characterId }: { characterId: number }) {
     const mate = slot >= 0 ? data.characters.find((x) => x.id === build.team?.[slot]?.characterId) : undefined;
     return mate ? `${TITLE[section]} · ${mate.name}` : undefined;
   };
-  const set = (key: string, v: boolean | number) => update(characterId, (b) => ({ ...b, conditions: { ...b.conditions, [key]: v } }));
+  const set = onSet;
 
   return (
     <div className="max-w-2xl space-y-6">
-      <p className="text-sm text-muted">{ui.buffsHint}</p>
+      <p className="text-sm text-muted">{rotation ? ui.teamBuffsHint : ui.buffsHint}</p>
       {UNVERIFIED.has(c.name) && <p className="rounded-lg border border-white/10 bg-black/25 px-4 py-3 text-sm text-muted">{ui.kitUnverified(c.name)}</p>}
       {!hasKit(c.name) && <p className="rounded-lg border border-[var(--accent)]/40 bg-[color-mix(in_oklab,var(--accent)_10%,transparent)] px-4 py-3 text-sm">{ui.kitNotModelled(c.name)}</p>}
       {ORDER.map((section) => {

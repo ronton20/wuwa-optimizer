@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MAX_PINNED, defaultBuild, teamBuild, useBuilds } from '../buildStore';
+import { defaultBuild, teamBuild, useBuilds } from '../buildStore';
 
 const HIYUKI = 1108;
 const S = () => useBuilds.getState();
@@ -26,14 +26,6 @@ describe('saved builds, compare pins and shared copies', () => {
     S().loadSaved(id, 'echoes');
     expect(S().builds[HIYUKI].echoes).toEqual([]);
     expect(S().builds[HIYUKI].sequence).toBe(2);
-  });
-
-  it(`keeps at most ${MAX_PINNED} pins, dropping the oldest, and deleting unpins`, () => {
-    const ids = ['a', 'b', 'c'].map((n) => S().saveAs(n, defaultBuild(HIYUKI)));
-    ids.forEach((id) => S().togglePin(id));
-    expect(S().pinned).toEqual(ids.slice(1));
-    S().deleteSaved(ids[2]);
-    expect(S().pinned).toEqual([ids[1]]);
   });
 
   it('a shared build is edited on its own until kept, and never touches undo history', () => {
@@ -92,5 +84,14 @@ describe('rotations', () => {
     expect(S().rotations[0].name).toBe('R2');
     S().deleteTeam(team);
     expect(S().rotations).toHaveLength(0);
+  });
+});
+
+describe('teams own the enemy', () => {
+  it('an imported team without one takes its first member build’s enemy; in the team only that counts', () => {
+    const enemy = { level: 100, res: { Glacio: 20 } as never };
+    S().importAll({ builds: { 1109: { ...defaultBuild(1109), enemy } }, teams: [{ id: 't', name: 'T', members: [HIYUKI, 1109] }] });
+    expect(S().teams[0].enemy).toEqual(enemy);
+    expect(teamBuild(1109, [HIYUKI, 1109], S().builds, { enemy: undefined }).enemy).toBeUndefined();
   });
 });

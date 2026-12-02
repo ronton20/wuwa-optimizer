@@ -43,6 +43,8 @@ export interface Build {
   team?: (Teammate | null)[];
   /** missing = Tower of Adversity default */
   enemy?: Enemy;
+  /** effects the build's team adds (custom buffs); attached by teamBuild, never stored */
+  extra?: Effect[];
 }
 
 export interface Enemy {
