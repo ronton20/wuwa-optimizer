@@ -84,6 +84,10 @@ for (const c of data.characters) {
   }
 }
 
+// stat icons (the game's attribute icons; the same files as the stat-node icons)
+for (const [stat, path] of Object.entries(data.statIcons ?? {}))
+  jobs.push({ key: `stat:${stat}`, out: `img/nodes/${fileName(path)}.webp`, urls: res(path) });
+
 // in-combat button icons (SP_Icon<Name>A1 = Hiyuki's Iai…): not listed in the game data, but they sit next to the skill-tree
 // icons in the character's own folder. Machines pick them per move (Move.icon). shortcut: names are probed, so the
 // misses are asked again on every run; list the real ones per character if that gets slow.

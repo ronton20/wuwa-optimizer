@@ -17,7 +17,7 @@ export const GROUP_COLOR: Record<string, string> = {
 };
 
 export type ImageKey = `char:${number}` | `charArt:${number}` | `weapon:${number}` | `echo:${number}` | `echoHead:${number}` | `sonata:${number}`
-  | `skill:${number}` | `seq:${number}-${number}` | `node:${string}` | `hud:${number}:${string}`;
+  | `skill:${number}` | `seq:${number}-${number}` | `node:${string}` | `hud:${number}:${string}` | `stat:${string}`;
 
 /**
  * URL of a mirrored image, or '' when it was never downloaded (see scripts/data/images.ts).
@@ -29,4 +29,6 @@ export function img(key: ImageKey): string {
 }
 
 /** Square echo picture: the 256px head (what the game and WuwaBot show), falling back to the wide art. */
+/** the game's icon for a stat (ATK% and flat ATK share one) */
+export const statImg = (s: string) => img(`stat:${s.replace(/Pct$/, '')}`);
 export const echoImg = (id: number) => img(`echoHead:${id}`) || img(`echo:${id}`);

@@ -76,9 +76,9 @@ export function SequencesTab({ characterId }: { characterId: number }) {
   const art = img(`charArt:${c.id}`) || img(`char:${c.id}`);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_440px] xl:h-full">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_27.5rem] xl:h-full">
       {/* the six nodes on a ring around the Resonator, like the game */}
-      <div className="relative mx-auto aspect-square w-full max-w-[600px] xl:max-h-full xl:w-auto">
+      <div className="relative mx-auto aspect-square w-full max-w-[37.5rem] xl:h-full xl:w-auto xl:max-w-full xl:self-center">
         {art && <img src={art} alt="" aria-hidden className="pointer-events-none absolute inset-[12%] h-[76%] w-[76%] rounded-full object-cover object-top opacity-80 [mask-image:radial-gradient(circle,black_55%,transparent_72%)]" />}
         <svg viewBox="0 0 100 100" aria-hidden className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
           <circle cx={50} cy={CY} r={R} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth={0.3} />
@@ -186,7 +186,7 @@ function SequenceWorth({ characterId, focus, onFocus }: { characterId: number; f
                     const lit = n <= build.sequence;
                     return (
                       <li key={n} onMouseEnter={() => n > 0 && onFocus(n)} title={`S${n}: ${fmt(v)} DPS`}
-                        className={`grid grid-cols-[28px_minmax(0,1fr)_72px_52px] items-center gap-2 rounded px-1 text-xs ${n === focus ? 'bg-white/5' : ''}`}>
+                        className={`grid grid-cols-[1.75rem_minmax(0,1fr)_4.5rem_3.25rem] items-center gap-2 rounded px-1 text-xs ${n === focus ? 'bg-white/5' : ''}`}>
                         <span className={`font-display ${lit ? 'text-ink' : 'text-muted'}`}>S{n}</span>
                         <span className="h-2.5 overflow-hidden rounded-r bg-white/5">
                           <motion.span className="block h-full rounded-r" initial={false} animate={{ width: `${(v / max) * 100}%` }}

@@ -88,9 +88,9 @@ export function IconSelect({ value, options, onChange, placeholder = 'Select…'
     <>
       <button ref={btn} type="button" aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open}
         onClick={() => setOpen((v) => !v)} onKeyDown={(e) => { if (!open && (e.key === 'ArrowDown' || e.key === 'Enter')) { e.preventDefault(); setOpen(true); } else if (open) onKey(e); }}
-        className={`flex min-h-[38px] min-w-0 items-center gap-2 rounded-lg border bg-night-900 px-2 py-1 text-left text-sm transition hover:border-white/30 ${open ? 'border-[var(--accent)]' : 'border-white/10'} ${className}`}>
+        className={`flex min-h-[2.375rem] min-w-0 items-center gap-2 rounded-lg border bg-night-900 px-2 py-1 text-left text-sm transition hover:border-white/30 ${open ? 'border-[var(--accent)]' : 'border-white/10'} ${className}`}>
         {current?.icon && <img src={current.icon} alt="" className={`${ICON_CLASS[iconShape]} shrink-0 object-cover`} />}
-        <span className={`min-w-0 flex-1 truncate ${current ? toneText(current.tone) : 'text-muted'}`}>{current?.tone === 'key' && <span className="mr-1 text-[9px] text-gold">◆</span>}{current ? current.label : placeholder}</span>
+        <span className={`min-w-0 flex-1 truncate ${current ? toneText(current.tone) : 'text-muted'}`}>{current?.tone === 'key' && <span className="mr-1 text-[0.5625rem] text-gold">◆</span>}{current ? current.label : placeholder}</span>
         {current?.hint && <span className="tabular shrink-0 text-xs text-muted">{current.hint}</span>}
         <svg viewBox="0 0 12 12" className={`h-3 w-3 shrink-0 text-muted transition ${open ? 'rotate-180' : ''}`}><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
       </button>
@@ -107,12 +107,12 @@ export function IconSelect({ value, options, onChange, placeholder = 'Select…'
               const heading = i === 0 || shown[i - 1].group !== o.group ? o.group : undefined;
               return (
                 <li key={o.value}>
-                  {heading && <div className="px-2 pb-1 pt-2 text-[10px] uppercase tracking-widest text-muted">{heading}</div>}
+                  {heading && <div className="px-2 pb-1 pt-2 text-[0.625rem] uppercase tracking-widest text-muted">{heading}</div>}
                   <button type="button" data-i={i} role="option" aria-selected={o.value === value} disabled={o.disabled}
                     onMouseEnter={() => setActive(i)} onClick={() => choose(o)}
                     className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition disabled:cursor-not-allowed ${i === active && !o.disabled ? 'bg-white/10' : ''} ${o.value === value ? 'text-[var(--accent)]' : ''}`}>
                     {o.icon ? <img src={o.icon} alt="" loading="lazy" className={`${ICON_CLASS[iconShape]} shrink-0 object-cover`} /> : iconShape !== 'round' && options.some((x) => x.icon) && <span className={`${ICON_CLASS[iconShape]} shrink-0`} />}
-                    <span className={`min-w-0 flex-1 truncate ${o.value === value ? '' : toneText(o.tone)}`}>{o.tone === 'key' && <span className="mr-1 text-[9px] text-gold">◆</span>}{o.label}</span>
+                    <span className={`min-w-0 flex-1 truncate ${o.value === value ? '' : toneText(o.tone)}`}>{o.tone === 'key' && <span className="mr-1 text-[0.5625rem] text-gold">◆</span>}{o.label}</span>
                     {o.hint && <span className="tabular shrink-0 text-xs text-muted">{o.hint}</span>}
                   </button>
                 </li>

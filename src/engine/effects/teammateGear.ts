@@ -9,7 +9,7 @@ const tog = (label: string) => ({ kind: 'toggle' as const, label, default: true 
 
 /** Teammate weapons with a buff that reaches the on-field Resonator (R1 values, scaled by rank). */
 export const TEAM_WEAPONS: Record<string, (rank: number) => Effect[]> = {
-  'Freeze Frame': (r) => [{ id: 'w.freezeframe', group: 'team', source: `Freeze Frame R${r}`, text: 'After the wielder inflicts Glacio Chafe: all Resonators in the team gain ATK', condition: tog('Freeze Frame: inflicted Glacio Chafe'), mods: [{ key: 'atkPct', value: 24 * rankScale(r) }] }],
+  'Freeze Frame': (r) => [{ id: 'w.freezeframe', group: 'team', source: `Freeze Frame R${r}`, text: 'After the wielder inflicts Glacio Chafe: all Resonators in the team gain ATK for 30s', condition: tog('Inflicted Glacio Chafe'), mods: [{ key: 'atkPct', value: 24 * rankScale(r) }] }],
   "Firstlight's Herald": (r) => [{ id: 'w.firstlight', group: 'team', source: `Firstlight's Herald R${r}`, text: 'With Snow Taint and Ripples: ATK of all nearby Resonators in the team', condition: tog('Snow Taint + Ripples active'), mods: [{ key: 'atkPct', value: 20 * rankScale(r) }] }],
   'Forged Dwarf Star': (r) => [{ id: 'w.dwarfstar', group: 'team', source: `Forged Dwarf Star R${r}`, text: 'Team inflicts Fusion Burst / Tune Strain - Shifting: ATK', condition: tog('Forged Dwarf Star buff active'), mods: [{ key: 'atkPct', value: 24 * rankScale(r) }] }],
   Kumokiri: (r) => [{ id: 'w.kumokiri', group: 'team', source: `Kumokiri R${r}`, text: 'At max stacks, Resonators in the team that inflict Negative Statuses gain All-Attribute DMG Bonus', condition: tog('Kumokiri at max stacks'), mods: [{ key: 'dmgAll', value: 24 * rankScale(r) }] }],

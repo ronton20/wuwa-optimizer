@@ -152,4 +152,6 @@ export interface GameData {
   echoStats: EchoStatTables;
   /** Negative Status damage: base by Resonator level (index = level) and each status's numbers */
   negativeStatus: { levelBase: number[]; statuses: Record<NegativeStatus, StatusDef> };
+  /** the game's attribute icon per stat (flat and % share one) */
+  statIcons: Partial<Record<StatKey, string>>;
 }

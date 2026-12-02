@@ -1,28 +1,17 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import data from '../../data/current';
-import type { Character, Skill, SkillKind, StatNode } from '../../data/types';
+import type { Skill, SkillKind, StatNode } from '../../data/types';
 import { useBuild, useBuilds } from '../../state/buildStore';
 import { LevelSlider, PlusMinus, RichText, Segmented, Toggle } from '../components/kit';
 import { collectEffects, modeChoice } from '../../engine';
 import { img } from '../theme';
+import { COLUMNS, nodeAt, nodeIconKey, skillAt } from '../skillTree';
 import { SKILL_LABEL, STAT_LABEL, ui } from '../../strings/en';
 import { lineNotes, scaledMultiplier } from '../skillLineNotes';
 import type { Build } from '../../engine/types';
 import { LineDamage } from '../components/LineDamage';
 
-/**
- * In-game Forte layout: five columns (Normal, Skill, Forte, Liberation, Intro).
- * Each non-Forte column has its skill at the bottom and two stat nodes above it (tree indices 9-12 below 13-16);
- * the Forte column has the two inherent skills above it (tree indices 4, 5).
- */
-const COLUMNS: { kind: SkillKind; skill: number; above: [number, number] | 'inherents' }[] = [
-  { kind: 'Normal', skill: 1, above: [9, 13] },
-  { kind: 'Skill', skill: 2, above: [10, 14] },
-  { kind: 'Forte', skill: 7, above: 'inherents' },
-  { kind: 'Liberation', skill: 3, above: [11, 15] },
-  { kind: 'Intro', skill: 6, above: [12, 16] },
-];
 /** the game's arc: the Forte column stands highest, Normal Attack and Intro lowest */
 const RAISE: Record<SkillKind, string> = { Normal: '', Skill: 'mb-8 sm:mb-20', Forte: 'mb-12 sm:mb-28', Liberation: 'mb-8 sm:mb-20', Intro: '' } as Record<SkillKind, string>;
 const RESONANCE_MODE = 'Resonance Mode';
@@ -30,9 +19,6 @@ const LEVELED: SkillKind[] = ['Normal', 'Skill', 'Forte', 'Liberation', 'Intro']
 
 type Sel = { type: 'skill'; skill: Skill } | { type: 'node'; node: StatNode };
 
-const skillAt = (c: Character, index: number) => c.skills.find((s) => s.treeIndex === index);
-const nodeAt = (c: Character, index: number) => c.statNodes.find((n) => n.index === index);
-const nodeIconKey = (n: StatNode) => `node:${n.icon.split('/').pop()!.split('.')[0]}` as const;
 const statText = (n: StatNode) => n.stats.map((s) => `${STAT_LABEL[s.stat]} +${s.value}${['atk', 'hp', 'def'].includes(s.stat) ? '' : '%'}`).join(', ');
 
 export function SkillsTab({ characterId }: { characterId: number }) {
@@ -102,16 +88,10 @@ export function SkillsTab({ characterId }: { characterId: number }) {
       </div>
 
       {/* in-game layout: the selected node's details on the left, the tree on the right */}
-      <div className="grid gap-4 lg:grid-cols-[460px_minmax(0,1fr)] xl:min-h-0 xl:flex-1">
+      <div className="grid gap-4 lg:grid-cols-[28.75rem_minmax(0,1fr)] xl:min-h-0 xl:flex-1">
         <div className="order-2 flex min-h-0 flex-col lg:sticky lg:top-4 lg:order-1 lg:max-h-[calc(100vh-2rem)] lg:self-start xl:static xl:h-full xl:max-h-none">{details}</div>
 
-        <div className="relative order-1 flex min-h-[460px] flex-col justify-end overflow-hidden rounded-2xl border border-white/10 bg-black/30 px-1 pb-24 pt-14 sm:min-h-[560px] sm:px-6 lg:order-2">
-          {/* the game's rings behind the tree */}
-          <div aria-hidden className="pointer-events-none absolute left-1/2 top-[88%] -translate-x-1/2 -translate-y-1/2">
-            {[420, 760, 1100].map((d) => (
-              <span key={d} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/[0.06]" style={{ width: d, height: d }} />
-            ))}
-          </div>
+        <div className="relative order-1 flex min-h-[28.75rem] flex-col justify-center overflow-hidden rounded-2xl border border-white/10 bg-black/30 px-1 pb-24 pt-14 [container-type:size] sm:min-h-[35rem] sm:pb-6 sm:px-6 lg:order-2">
 
           {modeRows.length > 0 && (
             <div className="absolute left-3 top-3 z-20 flex flex-col items-start gap-1">
@@ -119,14 +99,20 @@ export function SkillsTab({ characterId }: { characterId: number }) {
             </div>
           )}
 
-          <div className="relative mx-auto flex w-full max-w-[860px] items-end justify-around">
+          <div className="relative mx-auto flex w-full max-w-[53.75rem] items-end justify-around">
+            {/* the game's rings behind the tree, centred under its bottom */}
+            <div aria-hidden className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2">
+              {[420, 760, 1100].map((d) => (
+                <span key={d} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/[0.06]" style={{ width: `${d / 16}rem`, height: `${d / 16}rem` }} />
+              ))}
+            </div>
             {COLUMNS.map((col) => {
               const skill = skillAt(c, col.skill);
               const isForte = col.kind === 'Forte';
               const above = col.above === 'inherents' ? [skillAt(c, 5), skillAt(c, 4)] : [nodeAt(c, col.above[1]), nodeAt(c, col.above[0])];
               return (
                 <div key={col.kind} className={`flex w-1/5 flex-col items-center ${RAISE[col.kind]}`}>
-                  <div className="relative flex flex-col items-center gap-7 sm:gap-14">
+                  <div className="relative flex flex-col items-center gap-7 sm:gap-[max(3.5rem,11cqh)]">
                     <span aria-hidden className="absolute left-1/2 top-2 bottom-8 w-px -translate-x-1/2 bg-gradient-to-b from-white/10 via-white/40 to-[var(--accent)]/70" />
                     <span aria-hidden className="z-10 -mb-3 text-xs leading-none text-white/40 sm:-mb-6">⌃</span>
                     {above.map((x, i) => x && (
@@ -141,7 +127,7 @@ export function SkillsTab({ characterId }: { characterId: number }) {
                     {skill && <Diamond skill={skill} big={isForte} selected={isSel(skill)} onClick={() => setSel({ type: 'skill', skill })} label={SKILL_LABEL[col.kind]} />}
                   </div>
                   <div className="mt-3 font-display text-xs tabular sm:text-sm">Lv.<span className="text-gold">{level(col.kind)}</span><span className="text-muted">/10</span></div>
-                  <span className="text-center text-[10px] leading-tight text-muted sm:text-xs">{SKILL_LABEL[col.kind]}</span>
+                  <span className="text-center text-[0.625rem] leading-tight text-muted sm:text-xs">{SKILL_LABEL[col.kind]}</span>
                 </div>
               );
             })}
@@ -149,11 +135,11 @@ export function SkillsTab({ characterId }: { characterId: number }) {
 
           {/* Outro and Tune skills sit low, either side of the Forte */}
           {extras.length > 0 && (
-            <div className="absolute inset-x-0 bottom-4 mx-auto flex max-w-[860px] justify-center gap-[22%]">
+            <div className="absolute inset-x-0 bottom-4 mx-auto flex max-w-[53.75rem] justify-center gap-[22%] sm:relative sm:inset-auto sm:bottom-auto sm:mt-[max(1.5rem,5cqh)] sm:w-full">
               {extras.map((s) => (
                 <div key={s.id} className="flex flex-col items-center gap-1">
                   <NodeButton label={s.name} icon={img(`skill:${s.id}`)} on selected={isSel(s)} inherent onClick={() => setSel({ type: 'skill', skill: s })} />
-                  <span className="max-w-24 truncate text-center text-[10px] text-muted" title={s.name}>{SKILL_LABEL[s.kind]}</span>
+                  <span className="max-w-24 truncate text-center text-[0.625rem] text-muted" title={s.name}>{SKILL_LABEL[s.kind]}</span>
                 </div>
               ))}
             </div>

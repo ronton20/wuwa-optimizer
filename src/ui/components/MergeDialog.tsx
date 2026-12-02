@@ -53,8 +53,9 @@ function folded(rows: DiffRow[], open: Set<number>): Shown[] {
 }
 
 const titleOf = (c: Conflict) => {
-  const x = (c.local ?? c.cloud) as { characterId?: number; name?: string; build?: { characterId: number } };
-  return c.kind === 'build' ? charName(x.characterId) : c.kind === 'saved' ? `${x.name} · ${charName(x.build?.characterId)}` : x.name ?? c.key;
+  const x = (c.local ?? c.cloud) as { characterId?: number; name?: string; build?: { characterId: number }; echoId?: number };
+  return c.kind === 'build' ? charName(x.characterId) : c.kind === 'saved' ? `${x.name} · ${charName(x.build?.characterId)}`
+    : c.kind === 'echo' ? data.echoes.find((e) => e.id === x.echoId)?.name ?? c.key : x.name ?? c.key;
 };
 
 /** On sign-in: one conflict at a time, this browser on the left, the account on the right, like a git split diff. */
@@ -84,14 +85,14 @@ export function MergeDialog() {
         <span className="ml-auto text-xs text-muted tabular">{ui.mergeProgress(i + 1, conflicts.length)}</span>
       </div>
       {/* one scroll box for both sides, so they always scroll together */}
-      <div className="max-h-[55vh] overflow-auto rounded-xl border border-white/10 bg-black/30 font-mono text-[11px] leading-5 scroll-thin">
+      <div className="max-h-[55vh] overflow-auto rounded-xl border border-white/10 bg-black/30 font-mono text-[0.6875rem] leading-5 scroll-thin">
         <div className="sticky top-0 z-10 grid grid-cols-2 border-b border-white/10 bg-night-900 font-sans text-xs uppercase tracking-wider text-muted">
           <span className="px-3 py-1.5">{ui.mergeLocal}</span>
           <span className="border-l border-white/10 px-3 py-1.5">{ui.mergeCloud}</span>
         </div>
         {folded(rows, unfolded).map((r, k) => 'fold' in r ? (
           <button key={k} onClick={() => setUnfolded(new Set(unfolded).add(r.at))}
-            className="block w-full border-y border-white/5 bg-white/[0.03] px-3 text-center font-sans text-[11px] text-muted hover:text-ink">{ui.mergeFolded(r.fold)}</button>
+            className="block w-full border-y border-white/5 bg-white/[0.03] px-3 text-center font-sans text-[0.6875rem] text-muted hover:text-ink">{ui.mergeFolded(r.fold)}</button>
         ) : (
           <div key={k} className="grid grid-cols-2">
             <span className={`whitespace-pre-wrap break-all px-3 ${r.changed ? (r.left === undefined ? 'bg-white/[0.03]' : 'bg-[#ff6b8b]/15 text-[#ffc2cf]') : 'text-muted'}`}>{r.left ?? ''}</span>

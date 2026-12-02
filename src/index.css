@@ -1,5 +1,9 @@
 @import 'tailwindcss';
 
+/* `hires:` = the window is 2200+ real screen pixels wide (CSS width x Windows scaling / zoom), set in main.tsx:
+   a 2K screen at 125% scaling reports 2048 CSS px, so a plain min-width can't tell it from 1080p */
+@custom-variant hires (&:where(.hires, .hires *));
+
 @theme {
   --font-display: 'Outfit', ui-sans-serif, system-ui, sans-serif;
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
@@ -30,6 +34,12 @@ html,
 body,
 #root {
   min-height: 100%;
+}
+
+/* Desktop: the layout is drawn for a 2560x1440 screen (16px = 1rem) and scales with the window, so it looks the
+   same on every screen (1920x1080: 12px). Everything sized in rem follows; text never goes below a 12px root. */
+@media (min-width: 64rem) {
+  html { font-size: clamp(12px, min(0.625vw, 1.4vh), 16px); }
 }
 
 body {

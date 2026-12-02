@@ -24,7 +24,7 @@ export const cartethyia: Resonator = {
   },
   // shown on screen: parts of the kit that aren't in the numbers
   notModelled: [
-    'Aero Erosion DMG: rotations only; her stack limit raises (inherent, S2) and Fleurdelys’ halved tick interval aren’t simulated',
+    'Aero Erosion DMG: rotations only; Fleurdelys’ halved tick interval isn’t simulated; S2’s stack limit raise lasts the rest of the rotation (the text gives no duration)',
     'S2: 3 Aero Erosion + an immediate Aero Erosion hit',
     'Outro: Aero Amplify for teammates (Phase 3)',
   ],

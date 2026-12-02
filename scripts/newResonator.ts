@@ -40,7 +40,7 @@ if (process.argv[1]?.endsWith('newResonator.ts')) {
 /**
  * ${name}'s own general buffs: inherent skills, Forte and sequences that reach all their hits or the team (\`seq\` = the sequence that unlocks it, 0 = base kit;
  * \`maxSeq\` = a later sequence replaces it). \`team: true\`: it also reaches teammates when ${name} is in the team.
- * A buff for one skill line (its multiplier, its Crit. DMG) goes on that line: skills.ts `upgrades`.
+ * A buff for one skill line (its multiplier, its Crit. DMG) goes on that line: skills.ts \`upgrades\`.
  * Numbers come from the game text at max level. The fields are explained in resonators/_template/buffs.ts.
  */
 export const buffs: KitEffect[] = [];

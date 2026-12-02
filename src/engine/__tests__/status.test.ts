@@ -96,6 +96,23 @@ describe('Negative Status on the target', () => {
     expect(pcts[10]).toBe(S['Glacio Chafe'].dmg[0]); // starts over
   });
 
+  it("stack limit raises: Chisa's Outro lifts every status by 3 on hits; Suisui's Landscape only what was inflicted", () => {
+    const bane = (outro: boolean) => {
+      const t = tracker(['Chisa']);
+      const events = outro ? [{ char: id('Chisa'), event: 'outro', t: 0 }] : [];
+      for (let k = 0; k < 8; k++) t.step({ t: k * 2, char: id('Chisa'), onField: id('Chisa'), move: move([{ skillKind: 'Normal', row: 'x' }]), events });
+      return t.stacks('Havoc Bane', 14);
+    };
+    expect(bane(false)).toBe(3);
+    expect(bane(true)).toBe(6); // Resonant Thread of Closure: 20s, each hit raises the limit for 15s
+
+    const t = tracker(['Suisui', 'Ciaccona']);
+    const events = [{ char: id('Suisui'), event: 'liberation', t: 0 }];
+    const ref = { skillKind: 'Forte' as const, row: 'Quadruple Downbeat DMG' };
+    for (let k = 0; k < 8; k++) t.step({ t: 1 + k * 0.5, char: id('Ciaccona'), onField: id('Ciaccona'), move: move([ref]), events });
+    expect(t.stacks('Aero Erosion', 5)).toBe(S['Aero Erosion'].maxStacks + 3);
+  });
+
   it('Cartethyia S3: those moves inflict 2 stacks from S3 only', () => {
     const ref = { skillKind: 'Forte' as const, row: 'May Tempest Break the Tides DMG' };
     expect(hit(tracker(['Cartethyia']), 'Cartethyia', 0, ref)).toHaveLength(0);

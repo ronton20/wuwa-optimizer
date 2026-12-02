@@ -7,6 +7,11 @@ import { startSync } from './cloud/sync'
 
 if (cloud) startSync(cloud)
 
+// `hires:` styles (index.css): the window's width in real screen pixels, whatever the scaling or zoom
+const hires = () => document.documentElement.classList.toggle('hires', innerWidth * devicePixelRatio >= 2200)
+hires()
+addEventListener('resize', hires)
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

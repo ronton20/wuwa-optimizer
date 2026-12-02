@@ -33,6 +33,15 @@ export const STAT_LABEL: Record<StatKey, string> = {
   dmgAll: 'All-Attribute DMG Bonus', defIgnore: 'DEF Ignore',
 };
 
+/** Short names where a full one doesn't fit (Overview's stat panel and echo cards). */
+export const STAT_SHORT: Partial<Record<StatKey, string>> = {
+  healing: 'Healing', dmgGlacio: 'Glacio DMG', dmgFusion: 'Fusion DMG', dmgElectro: 'Electro DMG', dmgAero: 'Aero DMG',
+  dmgSpectro: 'Spectro DMG', dmgHavoc: 'Havoc DMG', dmgPhysical: 'Physical DMG', dmgBasic: 'Basic Attack', dmgHeavy: 'Heavy Attack',
+  dmgSkill: 'Res. Skill', dmgLib: 'Res. Liberation', dmgIntro: 'Intro Skill', dmgEcho: 'Echo Skill', dmgAll: 'All-Attribute DMG',
+};
+export const shortStat = (k: StatKey) => STAT_SHORT[k] ?? STAT_LABEL[k];
+
+export const SKILL_SHORT: Partial<Record<SkillKind, string>> = { Normal: 'Normal', Skill: 'Skill', Forte: 'Forte', Liberation: 'Liberation', Intro: 'Intro' };
 export const SKILL_LABEL: Record<SkillKind, string> = {
   Normal: 'Normal Attack', Skill: 'Resonance Skill', Forte: 'Forte Circuit', Liberation: 'Resonance Liberation',
   Intro: 'Intro Skill', Outro: 'Outro Skill', Inherent: 'Inherent Skill', TuneBreak: 'Tune Break', Echo: 'Echo Skill',
@@ -44,7 +53,12 @@ export const ui = {
   tabs: { overview: 'Overview', weapon: 'Weapon', echoes: 'Echoes', skills: 'Skills', sequences: 'Sequences' },
   // a team's fight setup (rotation screen)
   teamBuffs: 'Buffs',
-  teamBuffsHint: 'Toggles for this team’s fight. Buffs the rotation times by itself (Outros, “for Ns after…”) aren’t listed: they follow the moves.',
+  teamBuffsHint: 'Toggles for this team’s fight. Buffs the rotation times by itself (Outros, “for Ns after…”, inflicting a Negative Status, the target having one, stacks gained from actions or hits) aren’t listed: they follow the moves.',
+  // what starts a timed buff, in a buff lane's tooltip
+  laneAfter: (seconds: number, on: string[], anyone?: boolean) => `${seconds}s after ${on.map((x) => x.replace(/^inflict:/, 'inflicting ')).join(' or ')}${anyone ? ' (anyone in the team)' : ''}`,
+  laneWhileOn: (statuses: string[]) => `while the target has ${statuses.join(' or ')}`,
+  laneStacksOf: (status: string) => `stacks = ${status} stacks on the target`,
+  laneStacks: (seconds: number, on: string[], max: number) => `+1 stack on ${(on.filter((x) => x.startsWith('inflict:')).length > 2 ? [...on.filter((x) => !x.startsWith('inflict:')), 'inflicting a Negative Status'] : on).map((x) => x.replace(/^inflict:/, 'inflicting ').replace(/^hit:any$/, 'hitting a target with a Negative Status').replace(/^hit:/, 'hitting a target with ').replace(/^hit$/, 'any hit')).join(' or ')} (max ${max}), lasting ${seconds}s`,
   teamEnemy: 'Enemy',
   optimizeBuilds: 'Optimize Builds',
   optimizeNow: 'For now this optimizes one Resonator at a time, for one damage line; scoring by the team’s rotation DPS comes with the optimizer update.',
@@ -110,7 +124,7 @@ export const ui = {
   mergeHint: "Everything that only one side has is kept. For each of these, pick which version to keep; it's then saved to both.",
   mergeProgress: (i: number, n: number) => `${i} of ${n}`,
   mergeFolded: (n: number) => `⋯ ${n} unchanged lines`,
-  mergeKind: { build: 'Resonator build', saved: 'Saved build', team: 'Team', rotation: 'Rotation' } as Record<string, string>,
+  mergeKind: { build: 'Resonator build', saved: 'Saved build', team: 'Team', rotation: 'Rotation', echo: 'Spare echo' } as Record<string, string>,
   mergeLocal: 'This browser',
   mergeCloud: 'Your account',
   keepLocal: "Keep this browser's",
@@ -148,7 +162,15 @@ export const ui = {
   allSets: 'All sets',
   costN: (n: number) => `Cost ${n}`,
   addEcho: 'Add an echo',
-  echoBankSoon: 'Coming with the echo bank: add echoes from a screenshot or by hand, and the optimizer picks from them. For now, click an echo in the list to put it in the selected slot.',
+  addEchoHint: 'Pick the echo: a new copy goes to your spare echoes, where you set its sonata, main stat and substats. Importing a WuwaBot card adds its echoes too.',
+  bankEmpty: 'No echoes yet: your spare echoes and the ones your other Resonators wear show here. Add one with +, or import a WuwaBot card.',
+  spareEcho: 'Spare echo',
+  echoOf: (name: string) => `${name}'s echo`,
+  inBank: 'Not equipped: in your echo bank',
+  equipTo: (slot: string) => `Equip as ${slot}`,
+  deleteEcho: 'Delete',
+  unequipHint: 'Moves it to your spare echoes',
+  sharedNoBank: "A shared build can't take echoes from your bank",
   makeMain: 'Make main',
   unequip: 'Unequip',
   mainStat: 'Main stat',
@@ -162,7 +184,7 @@ export const ui = {
   sonataSet: 'Sonata',
   sonataEffect: 'Sonata Effect',
   equippedBy: (name: string) => `Equipped by ${name}`,
-  pickEchoHint: 'Empty slot: click an echo in the list to put it here.',
+  pickEchoHint: 'Empty slot: drag one of your echoes here, or pick it in the list and equip it. Add new ones with +.',
   mainTag: 'Main',
   echo: 'Echo',
   echoUnread: (n: number) => `Echo ${n} couldn't be read. Add it in the Echoes tab after importing.`,
@@ -182,11 +204,11 @@ export const ui = {
   skillDetails: 'Skill Detail',
   emptySlot: 'Empty slot',
   score: 'Score',
+  echoScore: 'Echo score',
   avgScore: 'Avg score',
   workOnThis: 'work on this',
   weakestHint: 'Lowest-scoring echo in this build: replacing or rerolling it gains the most.',
   echoScoreHint: 'Substats only, weighted by how much each adds to this character\'s strongest hit. 100 = the best 5 substats at max roll.',
-  overviewHint: 'hover (or tap) any stat to see everything that adds to it',
   baseValue: 'Character + weapon base',
   unpinStat: 'Clear highlight',
   statNode: 'Stat node',

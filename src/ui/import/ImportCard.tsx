@@ -71,7 +71,7 @@ export function ImportCard({ compact = false }: { compact?: boolean }) {
                 </motion.div>
               )}
             </AnimatePresence>
-            <p className="mt-4 text-[11px] text-muted/80">{ui.importPrivacy}</p>
+            <p className="mt-4 text-[0.6875rem] text-muted/80">{ui.importPrivacy}</p>
           </div>
         </motion.section>
       )}

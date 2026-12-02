@@ -103,7 +103,7 @@ export function ImportDialog({ result, imageUrl, onClose }: { result: CardResult
                 {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>R{n}</option>)}
               </select>
             </div>
-            <p className="text-[11px] text-[#f0c75e]">{ui.rankNotOnCard}</p>
+            <p className="text-[0.6875rem] text-[#f0c75e]">{ui.rankNotOnCard}</p>
           </div>
         </div>
 
@@ -134,12 +134,12 @@ export function ImportDialog({ result, imageUrl, onClose }: { result: CardResult
             return (
               <li key={i} className={`rounded-xl border p-3 ${unsure ? 'border-[#f0c75e]/60 bg-[#f0c75e]/5' : 'border-white/10 bg-black/25'}`}>
                 <div className="mb-2 flex items-center gap-2">
-                  <span className="text-[10px] uppercase tracking-widest text-muted">{i === 0 ? ui.mainEcho : `${ui.echo} ${i + 1}`}</span>
-                  <span className="ml-auto rounded bg-black/40 px-1.5 text-[11px] font-semibold text-gold">{echo.cost}</span>
+                  <span className="text-[0.625rem] uppercase tracking-widest text-muted">{i === 0 ? ui.mainEcho : `${ui.echo} ${i + 1}`}</span>
+                  <span className="ml-auto rounded bg-black/40 px-1.5 text-[0.6875rem] font-semibold text-gold">{echo.cost}</span>
                 </div>
                 <IconSelect ariaLabel={`${ui.echo} ${i + 1}`} className="w-full" value={String(p.echoId)} options={options} onChange={(v) => setEcho(i, Number(v))} searchable={false} />
-                {unsure && <p className="mt-1 text-[11px] text-[#f0c75e]">{ui.echoUnsure}</p>}
-                <div className="mt-2 flex items-center gap-1.5 text-[11px] text-muted">
+                {unsure && <p className="mt-1 text-[0.6875rem] text-[#f0c75e]">{ui.echoUnsure}</p>}
+                <div className="mt-2 flex items-center gap-1.5 text-[0.6875rem] text-muted">
                   {img(`sonata:${p.setId}`) && <img src={img(`sonata:${p.setId}`)} alt="" className="h-4 w-4" />}
                   <span className="truncate">{data.sonatas.find((s) => s.id === p.setId)?.name}</span>
                 </div>

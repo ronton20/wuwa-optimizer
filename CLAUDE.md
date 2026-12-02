@@ -28,7 +28,11 @@ npm run new-resonator -- "Name"   # start resonators/<name>/ (enums.ts from the 
   `scripts/data/build.ts` (Arikatsu/WutheringWaves_Data in `.cache/wuwa-data`). Change the build script and
   rebuild. After a rebuild, check that only what you meant to change changed.
 - **Every UI string goes in `src/strings/en.ts`.**
-- **Design:** game-like, modern, minimal. Usability beats copying the game's menus.
+- **Design:** game-like, modern, minimal. Usability beats copying the game's menus. The character view (lg+) is one
+  fixed height for every tab: exactly the window, the whole (compact) footer showing, the page never scrolls; columns
+  and lists scroll inside. Other pages are as tall as their content.
+  Desktop sizes are drawn for 2560x1440 (the owner's screen, 1rem = 16px) and scale with the window (`index.css`:
+  root font-size, 12px at 1080p): size things in rem (Tailwind's scale, or `[Nrem]`), never px, except borders / glows.
 - **Validate in the browser, always.** Any change that reaches the UI (screens, numbers shown, rotations) is
   checked with Playwright (the Playwright MCP tools when loaded, else the `check-ui` script) before it's done.
 - **Modelling a Resonator:** skill `model-character` (kit, team buffs, machine, tests from the game text);
@@ -73,7 +77,7 @@ src/engine/          damage engine, pure TypeScript (index.ts: the public API)
                      machineFor.ts, sim.ts (rotation simulator), timing.ts (action times, timed buffs),
                      status.ts (Negative Statuses on the target: stacks, ticks, Glacio Bite, Snow Rust)
   optimizer/         optimizer.ts (single-hit optimizer: weapon, sets, main stats) + its Web Worker, statWeights.ts
-src/state/           buildStore.ts (Zustand, persisted: builds, saved, teams, rotations), share.ts
+src/state/           buildStore.ts (Zustand, persisted: builds, bank, saved, teams, rotations), share.ts
                      merge.ts (sign-in merge of browser + cloud: per build / saved / team / rotation conflicts, split
                      diff); the dialog is ui/components/MergeDialog.tsx
 src/cloud/           backend.ts (the login + cloud-save interface), supabase.ts (its one implementation; swap
@@ -122,8 +126,14 @@ a `t{n}.` prefix on their ids and keys. Linked teammates follow the owner's own 
   Concerto/Energy from the data (`concerto`/`energy` per hit, "X Concerto Regen" rows, Resonance Cost) plus
   weapon passives that restore Concerto; off-field Resonators gain 50% of the on-field hits' base Energy × their own
   Energy Regen (`OFF_FIELD_ENERGY`, wiki; matches the owner's toa_3 clip in `energy.test.ts`); timed buffs (`timing.ts`): Outros, and toggles whose trigger is a plain
-  action and whose own text (effect, sequence, weapon, sonata, echo) gives a duration. Everything else follows
-  its Buffs-tab toggle and is listed as "Other buffs counted".
+  action and whose own text (effect, sequence, weapon, sonata, echo) gives a duration; Negative Status triggers
+  ("Inflicted X": from the infliction, duration from the sentence about inflicting it; "Target has X": while it's on
+  the target, from `status.ts`), only when someone in the team inflicts X in a rotation (a line's `inflicts`, or
+  `KIT_INFLICTS`: Chisa's Unseen Snare → Havoc Bane on any hit, once every 2s / 1s at S4); stack buffs: "X stacks on the
+  target" = the status's stacks, and weapons / sets with `stackOn` (events, duration, cooldown via `v(i)` from the text;
+  one gain per move). One buff per duration: a passive giving two buffs that last differently is two effects (Freeze
+  Frame). Everything else (kit stacks / forms: their machines; shields, HP, healing, Tune Strain, dodges) follows its
+  Buffs-tab toggle and is listed as "Other buffs counted".
 - **Swap cancel** (`RotationStep.cancel`): switching mid-animation; the move lands, takes no time; its cast Concerto
   ("Concerto Regen" rows) counts for the Outro, its hits' Concerto arrives after (Chisa's Eradication, checked).
 - **Action times:** step's own time → the move's first skill line's `seconds` → the card's `timings` (move label, then
@@ -131,7 +141,8 @@ a `t{n}.` prefix on their ids and keys. Linked teammates follow the owner's own 
   `DEFAULT_TIMES` (`actionTime` in `timing.ts`); the step panel says which one it used.
 - **Negative Statuses (`status.ts`):** which rows inflict what is each skill line's `inflicts`; each status's per-stack
   multipliers, period, duration and limit come from its base buff in `buff.json` (`data.negativeStatus`). Hits
-  count for whoever applied the status. Glacio Chafe → Glacio Bite with Hiyuki in the team.
+  count for whoever applied the status. Stack limit +3 (raises don't stack): Chisa's Outro (hits, 15s), Suisui's
+  Landscape (per status inflicted, 15s), Cartethyia S2 (rest of the rotation); Rover: Aero's Outro isn't (no kit). Glacio Chafe → Glacio Bite with Hiyuki in the team.
 - **Text hits:** "dealing X DMG equal to N% of ATK" hits with no Skill Detail row are added by the build
   (`fromText`, `seq`); the Skills tab marks them.
 - **Measured (owner's ToA clips, 2026-11-27):** Hiyuki / Suisui move times on their skill lines (`seconds`), Lucilla's held
@@ -192,14 +203,22 @@ The plan, in order:
    enemies into teams), `Team.custom` (`customEffect`: a timed one is an "After <action>" toggle the sim times),
    `Team.rotation` (the chosen one). Left: the Optimize modal is still the old per-Resonator single-hit optimizer.
    Tabs redone after the owner's mock-ups (2026-12-02, `tests-support/new_design/`): Weapon 1/3 + 2/3 image tiles;
-   Overview stats | art + stat sources | stacked echo cards; Echoes like the in-game menu (equipped strip | echo list
-   with a "+" placeholder for the echo bank | art | selected echo, editable, set icons); Skills in-game tree with the
+   Overview stats | art + stat sources | stacked echo cards; Echoes like the in-game menu (equipped strip | your echoes
+   (the echo bank, step 3) | art | selected echo, editable, set icons); Skills in-game tree with the
    details panel on the left and the Resonance Mode picker; Sequences ring + "what each sequence is worth" (team DPS
    at S0–S6, the owner decides whether to keep it).
-2. Rotation accuracy: recorded timings, time the remaining toggle buffs (hit/debuff/stack triggers), confirm the
-   Negative Status base, Havoc Bane's DEF cut on hits and the other stack-limit raises; hand-made machines for the
+2. Rotation accuracy: recorded timings, time the remaining toggle buffs (done 2026-12-02: Negative Status triggers,
+   status stacks, weapon / set stacks; left: kit stacks and forms, in the machines), confirm the
+   Negative Status base, Havoc Bane's DEF cut on hits; hand-made machines for the
    other 10 modelled kits (skill `model-character`).
-3. Echo bank: import (WuwaBot card reader reused for single echoes / screen captures), manual entry, storage.
+3. Echo bank, first part done (2026-12-02): one inventory like the game. Builds' echoes are the equipped ones,
+   `bank` the spare ones (`BankEcho`); `equip` moves an echo (from the bank, or swapped with another build's slot),
+   what it replaces goes to the bank; `unequip`, `addToBank`, `editBankEcho`, `discardEcho`; undo covers the bank;
+   in the snapshot / cloud merge. Echoes tab: the list is your echoes (bank + other builds'), "+" adds from the
+   game's catalogue (or drag one onto a slot), the panel edits / equips / deletes. A WuwaBot card import still sets
+   that build's echoes. Left: the cloud merge keeps both copies when one device equipped an echo another still has
+   spare (bank items need a "moved/deleted" record); a "card echoes to the bank only" import; reading the in-game echo screen (screenshot OCR, any resolution: the owner plays at 2K; needs sample
+   screenshots in tests-support/).
 4. Optimizer v2, per team: maximize team rotation DPS; rank upgrades across the team; pick from the echo bank;
    main echo of any cost; builds under 12 cost (e.g. Cartethyia); 4/3/3/1/1 and 4/4/1/1/1 with a 1-piece set plus
    two 2-piece sets. Echo values ("next roll worth", score) switch to rotation DPS here.

@@ -57,6 +57,8 @@ export const NegativeStatus = {
   ElectroFlare: 'Electro Flare', FusionBurst: 'Fusion Burst', HavocBane: 'Havoc Bane',
 } as const satisfies Record<string, NegativeStatusName>;
 export type NegativeStatus = NegativeStatusName;
+/** Every Negative Status a buff can name (Glacio Bite counts as Glacio Chafe). */
+export const STATUS_NAMES: NegativeStatus[] = Object.values(NegativeStatus).filter((x) => x !== NegativeStatus.GlacioBite);
 
 /** Where a buff is listed: the Resonator's own kit, a sequence, or what a teammate gives. */
 export const Group = {

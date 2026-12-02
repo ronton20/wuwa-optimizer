@@ -2,23 +2,26 @@ import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import data from '../../data/current';
 import type { StatKey } from '../../data/types';
-import { echoScores, type Stats } from '../../engine';
+import { echoScores, statWeights, type StatWeight, type Stats } from '../../engine';
 import { EchoScoreBadge, GRADE_COLOR } from '../components/EchoScoreBadge';
 import { useBuild } from '../../state/buildStore';
-import { AnimatedNumber, SectionTitle, pct } from '../components/kit';
-import { echoImg, img } from '../theme';
+import { pct } from '../components/kit';
+import { COLUMNS, nodeAt, nodeIconKey, skillAt } from '../skillTree';
+import { echoImg, img, statImg } from '../theme';
 import { WeaponArt } from '../components/WeaponArt';
 import { rollColor, rollTitle } from '../rollQuality';
-import { STAT_LABEL, ui } from '../../strings/en';
+import { SKILL_SHORT, STAT_LABEL, shortStat, ui } from '../../strings/en';
 
 const ELEMENT_LINES: StatKey[] = ['dmgGlacio', 'dmgFusion', 'dmgElectro', 'dmgAero', 'dmgSpectro', 'dmgHavoc', 'dmgPhysical'];
-/** WuwaFlex-like order; the ones in ALWAYS show even at 0 */
-const statLines = (element: string): { order: StatKey[]; always: Set<StatKey> } => {
-  const own = `dmg${element}` as StatKey;
-  return {
-    order: ['critRate', 'critDmg', 'energyRegen', 'healing', own, ...ELEMENT_LINES.filter((k) => k !== own), 'dmgAll', 'dmgBasic', 'dmgHeavy', 'dmgSkill', 'dmgLib', 'dmgIntro', 'dmgEcho'],
-    always: new Set<StatKey>(['critRate', 'critDmg', 'energyRegen', 'healing', own, 'dmgBasic', 'dmgHeavy', 'dmgSkill', 'dmgLib']),
-  };
+/** the stat panel's right column (WuwaFlex order); the ones in ALWAYS show even at 0 */
+const BONUS_LINES = (own: StatKey): StatKey[] => ['dmgSkill', 'dmgBasic', 'dmgHeavy', 'dmgLib', own, 'healing', ...ELEMENT_LINES.filter((k) => k !== own), 'dmgAll', 'dmgIntro', 'dmgEcho'];
+const ALWAYS = (own: StatKey) => new Set<StatKey>(['dmgSkill', 'dmgBasic', 'dmgHeavy', 'dmgLib', own, 'healing']);
+const gradeOf = (v: number) => (v >= 80 ? 'SS' : v >= 65 ? 'S' : v >= 50 ? 'A' : v >= 35 ? 'B' : v >= 20 ? 'C' : 'D');
+/** substat rows: stats that matter to this build get a soft gold fade from the right, like the game */
+const WEIGHT_ROW: Record<StatWeight, string> = {
+  key: 'bg-gradient-to-l from-gold/15 via-gold/[0.04] to-transparent',
+  minor: '',
+  none: '',
 };
 const FLAT = new Set<StatKey>(['atk', 'hp', 'def']);
 const fmt = (s: StatKey, v: number) => (FLAT.has(s) ? `${Math.round(v)}` : `${+v.toFixed(1)}%`);
@@ -27,8 +30,9 @@ const fmt = (s: StatKey, v: number) => (FLAT.has(s) ? `${Math.round(v)}` : `${+v
 type Family = StatKey;
 const familyOf = (s: StatKey): Family => (s === 'atkPct' ? 'atk' : s === 'hpPct' ? 'hp' : s === 'defPct' ? 'def' : s);
 
-/** Character sheet: stats like the in-game screen, weapon, and every echo with all its stats (like WuwaFlex).
- *  Hovering any stat lights up every place it comes from and shows the final value. */
+/** Character sheet laid out like WuwaFlex: the art with the weapon and echo score under it; stats, sequences and the
+ *  skill tree; the five echoes side by side. Hovering a stat lights up every place it comes from, and its sources show
+ *  on the art. */
 export function OverviewTab({ characterId, stats }: { characterId: number; stats: Stats }) {
   const build = useBuild(characterId);
   const c = data.characters.find((x) => x.id === characterId)!;
@@ -37,12 +41,16 @@ export function OverviewTab({ characterId, stats }: { characterId: number; stats
   const [hover, setHover] = useState<Family | null>(null);
   const [pinned, setPinned] = useState<Family | null>(null);
   const active = hover ?? pinned;
-  const { order, always } = statLines(c.element);
-  const lines = order.filter((k) => always.has(k) || stats.sheet[k] > 0);
+  const own = `dmg${c.element}` as StatKey;
+  const right = BONUS_LINES(own).filter((k) => ALWAYS(own).has(k) || stats.sheet[k] > 0);
   const scores = useMemo(() => echoScores(build, data), [build]);
   const scored = scores.filter((x): x is NonNullable<typeof x> => !!x);
   const avg = scored.length ? scored.reduce((a, x) => a + x.score, 0) / scored.length : 0;
   const weakest = scored.length > 1 ? scores.indexOf(scored.reduce((a, x) => (x.score < a.score ? x : a))) : -1;
+  const sets = [...build.echoes.reduce((m, p) => (p ? m.set(p.setId, (m.get(p.setId) ?? 0) + 1) : m), new Map<number, number>())]
+    .filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]);
+  const off = new Set(build.nodesOff ?? []);
+  const weights = useMemo(() => statWeights(build, data), [build]);
 
   /** props that make any element a hover/tap target for a stat */
   const target = (s: StatKey) => {
@@ -56,126 +64,203 @@ export function OverviewTab({ characterId, stats }: { characterId: number; stats
     };
   };
 
+  /** one stat line: name ---- value; zero values fade */
+  const line = (k: StatKey, value: number, text: string) => {
+    const t = target(k);
+    return (
+      <li key={k} {...t} className={`flex items-center gap-3 rounded-md px-2 py-1 text-base ${value ? '' : 'text-ink/40'} ${t.className}`}>
+        <StatIcon k={k} className="h-6 w-6" />
+        <span className="truncate">{shortStat(k)}</span>
+        <span aria-hidden className="h-px min-w-4 flex-1 bg-white/10" />
+        <span className={`font-display text-lg tabular ${value ? 'text-gold-soft' : ''}`}>{text}</span>
+      </li>
+    );
+  };
+
   const art = img(`charArt:${c.id}`) || img(`char:${c.id}`);
 
   return (
-    // wide screens: weapon and stats | the character with the hovered stat's sources | the five echoes; long columns scroll
-    <div className="grid gap-6 xl:h-full xl:grid-cols-[360px_minmax(0,1fr)_340px]">
-        <div className="space-y-5 xl:min-h-0 xl:overflow-y-auto xl:pr-2 scroll-thin [scrollbar-gutter:stable]">
-          <div>
-            <SectionTitle>{ui.tabs.weapon}</SectionTitle>
-            {w && (
-              <div className="flex items-center gap-3 rounded-xl bg-black/25 p-3">
-                <WeaponArt id={w.id} className="h-14 shrink-0" />
-                <div className="min-w-0">
-                  <div className="font-display">{w.name} <span className="text-gold">R{build.weapon.rank}</span></div>
-                  <div className="text-xs text-muted">
-                    ATK {Math.floor(w.baseAtk)} · <span {...target(w.substat.stat)} className={`rounded px-1 ${target(w.substat.stat).className}`}>{STAT_LABEL[w.substat.stat]} {fmt(w.substat.stat, w.substat.value)}</span>
-                  </div>
-                </div>
-              </div>
+    // xl: never taller than 64rem (the 1080p / 1440p shape); a taller window centres it instead of stretching it
+    <div className="xl:flex xl:h-full xl:flex-col xl:justify-center">
+    <div className="grid gap-5 xl:h-full xl:max-h-[64rem] xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+      {/* art (with the hovered stat's sources on it), weapon, echo score */}
+      <div className="flex flex-col gap-3 xl:min-h-0">
+        <div className="relative hidden min-h-0 flex-1 overflow-hidden rounded-2xl border border-white/10 bg-black/30 lg:block lg:min-h-[28rem] xl:min-h-0">
+          {art && <img src={art} alt="" aria-hidden className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top" />}
+          <AnimatePresence>
+            {active && (
+              <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.15 }}
+                className="absolute inset-x-3 bottom-3 max-h-[75%] overflow-y-auto overscroll-contain scroll-thin">
+                <SourcesBox family={active} stats={stats} pinned={!!pinned && !hover} onClear={() => setPinned(null)} />
+              </motion.div>
             )}
-          </div>
+          </AnimatePresence>
+        </div>
 
-          <div>
-            <SectionTitle>{ui.baseStats}</SectionTitle>
-            <ul className="space-y-1">
-              {(['hp', 'atk', 'def'] as const).map((k) => {
-                const t = target(k);
+        {w && (
+          <div className="flex shrink-0 items-center gap-3 rounded-2xl border border-white/10 bg-black/30 p-4">
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-display text-lg">{w.name}</div>
+              <div className="mt-1 flex items-center gap-2 text-sm text-muted">
+                {ui.level} 90 <span className="rounded border border-gold/40 px-1.5 text-xs text-gold">{ui.rank} {build.weapon.rank}</span>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-x-4 text-sm">
+                <span>{STAT_LABEL.atk} <span className="font-display text-gold-soft">{Math.floor(w.baseAtk)}</span></span>
+                <span {...target(w.substat.stat)} className={`rounded px-1 ${target(w.substat.stat).className}`}>
+                  {shortStat(w.substat.stat)} <span className="font-display text-gold-soft">{fmt(w.substat.stat, w.substat.value)}</span>
+                </span>
+              </div>
+            </div>
+            <WeaponArt id={w.id} className="h-20 shrink-0" />
+          </div>
+        )}
+
+        {scored.length > 0 && (
+          <div className="flex shrink-0 items-center justify-between rounded-2xl border border-white/10 bg-black/30 px-4 py-3" title={ui.echoScoreHint}>
+            <span className="text-xs uppercase tracking-[0.2em] text-muted">{ui.echoScore}</span>
+            <span className="flex items-baseline gap-3">
+              <span className="font-display text-2xl tabular">{avg.toFixed(1)}</span>
+              <span className="font-display text-2xl" style={{ color: GRADE_COLOR[gradeOf(avg)] }}>{gradeOf(avg)}</span>
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-4 xl:min-h-0">
+        {/* sequences | stats in two columns | skill tree */}
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] xl:min-h-0 xl:flex-[4]">
+          <div className="flex gap-3 rounded-2xl border border-white/10 bg-black/30 p-3 sm:p-4">
+            <ul className="hidden shrink-0 flex-col justify-around border-r border-white/10 pr-3 sm:flex" aria-label={ui.tabs.sequences}>
+              {c.sequences.map((s, i) => {
+                const icon = img(`seq:${c.id}-${i + 1}`);
+                const lit = i < build.sequence;
                 return (
-                  <li key={k} {...t} className={`flex items-baseline justify-between rounded-lg bg-black/25 px-3 py-2 ${t.className}`}>
-                    <span className="text-muted">{STAT_LABEL[k]}</span>
-                    <span className="font-display text-lg">
-                      <AnimatedNumber value={stats.base[k]} />
-                      <span className="ml-1.5 text-aero">+<AnimatedNumber value={stats.bonus[k]} /></span>
-                    </span>
-                  </li>
-                );
-              })}
-              {lines.map((k) => {
-                const t = target(k);
-                return (
-                  <li key={k} {...t} className={`flex items-baseline justify-between rounded-lg px-3 py-1.5 ${t.className}`}>
-                    <span className="text-muted">{STAT_LABEL[k]}</span>
-                    <AnimatedNumber value={stats.sheet[k]} format={pct} className="font-display" />
+                  <li key={i} title={`S${i + 1} ${s.name}`}
+                    className={`flex h-11 w-11 items-center justify-center rounded-full border ${lit ? 'border-gold/60 bg-black/40' : 'border-white/10 opacity-35'}`}>
+                    {icon ? <img src={icon} alt="" className="h-8 w-8" /> : <span className="text-[0.625rem]">{i + 1}</span>}
                   </li>
                 );
               })}
             </ul>
+            <div className="grid min-w-0 flex-1 gap-x-6 sm:grid-cols-2">
+              <ul className="flex flex-col justify-around gap-1">
+                {(['hp', 'atk', 'def'] as const).map((k) => line(k, stats.total[k], Math.floor(stats.total[k]).toLocaleString()))}
+                {(['energyRegen', 'critRate', 'critDmg'] as const).map((k) => line(k, stats.sheet[k], pct(stats.sheet[k])))}
+              </ul>
+              <ul className="flex flex-col justify-around gap-1">
+                {right.map((k) => line(k, stats.sheet[k], pct(stats.sheet[k])))}
+              </ul>
+            </div>
           </div>
-          <p className="text-xs text-muted">{c.name} · Lv 90 · {ui.overviewHint}</p>
-        </div>
 
-        <div className="relative xl:min-h-0">
-          {art && <img src={art} alt="" aria-hidden className="pointer-events-none absolute inset-0 hidden h-full w-full object-contain object-top opacity-60 xl:block [mask-image:linear-gradient(to_bottom,black_70%,transparent)]" />}
-          {/* only while a stat is hovered or pinned */}
-          <div className="relative xl:max-h-full xl:overflow-y-auto scroll-thin">
-            <AnimatePresence>
-              {active && (
-                <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.18 }} className="overflow-hidden">
-                  <SourcesBox family={active} stats={stats} pinned={!!pinned && !hover} onClear={() => setPinned(null)} />
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        </div>
-
-        <div className="flex flex-col xl:min-h-0">
-          <SectionTitle right={scored.length > 0 && <span className="text-xs text-muted" title={ui.echoScoreHint}>{ui.avgScore} <span className="font-display text-sm" style={{ color: GRADE_COLOR[avg >= 80 ? 'SS' : avg >= 65 ? 'S' : avg >= 50 ? 'A' : avg >= 35 ? 'B' : avg >= 20 ? 'C' : 'D'] }}>{avg.toFixed(1)}</span></span>}>
-            {ui.echoes}
-          </SectionTitle>
-          <ul className="grid gap-2 md:grid-cols-2 xl:min-h-0 xl:flex-1 xl:grid-cols-1 xl:overflow-y-auto xl:pr-1 scroll-thin [scrollbar-gutter:stable]">
-            {Array.from({ length: 5 }, (_, i) => build.echoes[i] ?? null).map((p, i) => {
-              if (!p) return <li key={i} className="flex min-h-28 items-center justify-center rounded-xl border border-dashed border-white/10 text-xs text-muted">{ui.emptySlot}</li>;
-              const e = data.echoes.find((x) => x.id === p.echoId);
-              const fixed = e && data.echoStats.fixed[String(e.cost) as '1' | '3' | '4'];
-              const set = data.sonatas.find((s) => s.id === p.setId);
+          <div className="hidden items-end justify-center gap-4 px-2 pb-1 lg:flex hires:w-[26.5rem] hires:[container-type:size]" aria-label={ui.tabs.skills}>
+            {COLUMNS.map((col) => {
+              const skill = skillAt(c, col.skill);
+              const above = col.above === 'inherents' ? [skillAt(c, 5), skillAt(c, 4)] : [nodeAt(c, col.above[1]), nodeAt(c, col.above[0])];
               return (
-                <li key={i} className={`grid grid-cols-[76px_minmax(0,1fr)] gap-x-2 rounded-xl border bg-black/35 p-1.5 ${i === 0 ? 'border-gold/50' : 'border-white/10'}`}>
-                  {/* echo and its name on top; its set and score at the bottom left */}
-                  <div className="flex min-w-0 flex-col items-center gap-0.5">
-                    <div className="relative">
-                      {echoImg(p.echoId) ? <img src={echoImg(p.echoId)} alt="" className="h-12 w-12 rounded-lg object-cover" /> : <div className="h-12 w-12 rounded-lg bg-white/5" />}
-                      <span className="absolute -bottom-1 -right-1.5 rounded border border-gold/40 bg-night-900 px-1 text-[10px] font-semibold leading-tight text-gold">{e?.cost}</span>
-                    </div>
-                    <span className="line-clamp-2 w-full text-center text-[10px] leading-tight text-muted" title={e?.name}>{e?.name}</span>
-                    <div className="mt-auto flex w-full items-center justify-between gap-1">
-                      {set && img(`sonata:${set.id}`) ? <img src={img(`sonata:${set.id}`)} alt={set.name} title={set.name} className="h-4 w-4 shrink-0" /> : <span />}
-                      {scores[i] && (
-                        <span title={i === weakest ? ui.weakestHint : undefined} className={`flex items-center rounded ${i === weakest ? 'ring-1 ring-[#ff6b8b]/70' : ''}`}>
-                          {i === weakest && <span className="px-0.5 text-[9px] text-[#ff9db1]" aria-label={ui.workOnThis}>▼</span>}
-                          <EchoScoreBadge s={scores[i]!} />
+                <div key={col.kind} className={`flex w-[4.5rem] flex-col items-center ${col.kind === 'Forte' ? 'mb-10 hires:mb-[15cqh]' : col.kind === 'Skill' || col.kind === 'Liberation' ? 'mb-5 hires:mb-[7.5cqh]' : ''}`}>
+                  <div className="relative flex flex-col items-center gap-5 hires:gap-[10cqh]">
+                    <span aria-hidden className="absolute inset-y-2 left-1/2 w-px -translate-x-1/2 bg-white/20" />
+                    {above.map((x, i) => {
+                      if (!x) return null;
+                      const isNode = 'stats' in x;
+                      const icon = isNode ? img(nodeIconKey(x)) : img(`skill:${x.id}`);
+                      const on = !off.has(isNode ? x.index : x.treeIndex!);
+                      return (
+                        <span key={i} title={isNode ? x.stats.map((s) => `${STAT_LABEL[s.stat]} +${s.value}`).join(', ') : x.name}
+                          className={`z-10 flex h-11 w-11 items-center justify-center rounded-full border ${isNode ? '' : 'rotate-45 rounded-md'} ${on ? 'border-white/50 bg-white/90' : 'border-white/15 bg-night-900 opacity-50'}`}>
+                          {icon && <img src={icon} alt="" className={`h-7 w-7 ${isNode ? '' : '-rotate-45'} ${on ? 'invert' : ''}`} />}
                         </span>
-                      )}
-                    </div>
+                      );
+                    })}
+                    {skill && img(`skill:${skill.id}`) && <img src={img(`skill:${skill.id}`)} alt="" title={skill.name} className="z-10 h-12 w-12" />}
                   </div>
-                  {/* main stat, then the rest */}
-                  <div className="min-w-0 text-xs leading-[1.1rem]">
-                    <div {...target(p.main.stat)} className={`flex items-baseline justify-between gap-2 rounded px-1.5 ${target(p.main.stat).className}`}>
-                      <span className="truncate text-gold-soft/85">{STAT_LABEL[p.main.stat]}</span>
-                      <span className="font-display text-sm text-gold-soft">{fmt(p.main.stat, p.main.value)}</span>
-                    </div>
-                    <ul>
-                      {fixed && (
-                        <li {...target(fixed.stat)} className={`flex justify-between rounded px-1.5 ${target(fixed.stat).className}`}>
-                          <span className="text-ink/90">{STAT_LABEL[fixed.stat]}</span><span className="tabular">{fmt(fixed.stat, fixed.value)}</span>
-                        </li>
-                      )}
-                      {p.subs.map((s) => (
-                        <li key={s.stat} {...target(s.stat)} className={`flex justify-between gap-2 rounded px-1.5 ${target(s.stat).className}`}>
-                          <span className="truncate text-ink/75">{STAT_LABEL[s.stat]}</span>
-                          <span className="tabular font-semibold" style={{ color: rollColor(s.stat, s.value) }} title={rollTitle(s.stat, s.value)}>{fmt(s.stat, s.value)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </li>
+                  <div className="mt-1.5 font-display text-sm tabular">{ui.level} {build.skillLevels[col.kind] ?? 10}</div>
+                  <div className="text-xs text-muted">{SKILL_SHORT[col.kind]}</div>
+                </div>
               );
             })}
-          </ul>
+          </div>
         </div>
+
+        {/* sets, then the five echoes */}
+        {sets.length > 0 && (
+          <div className="flex shrink-0 flex-wrap justify-end gap-2">
+            {sets.map(([id, n]) => {
+              const s = data.sonatas.find((x) => x.id === id);
+              return (
+                <span key={id} className="flex items-center gap-1.5 rounded-lg border border-gold/40 bg-black/30 px-2 py-1 text-xs">
+                  {img(`sonata:${id}`) && <img src={img(`sonata:${id}`)} alt="" className="h-4 w-4" />}{s?.name} ({n})
+                </span>
+              );
+            })}
+          </div>
+        )}
+        <ul className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:min-h-0 xl:flex-[5] xl:grid-cols-5">
+          {Array.from({ length: 5 }, (_, i) => build.echoes[i] ?? null).map((p, i) => {
+            if (!p) return <li key={i} className="flex min-h-40 items-center justify-center rounded-xl border border-dashed border-white/10 text-xs text-muted">{ui.emptySlot}</li>;
+            const e = data.echoes.find((x) => x.id === p.echoId);
+            const set = data.sonatas.find((s) => s.id === p.setId);
+            const m = target(p.main.stat);
+            const setIcon = set && img(`sonata:${set.id}`);
+            const mainStat = (
+              <>
+                <div className="truncate text-sm text-gold-soft/85">{shortStat(p.main.stat)}</div>
+                <div className="flex items-center justify-end gap-1 font-display text-xl leading-tight text-gold-soft hires:text-2xl"><StatIcon k={p.main.stat} className="h-5 w-5" />{fmt(p.main.stat, p.main.value)}</div>
+              </>
+            );
+            return (
+              <li key={i} className={`flex min-w-0 flex-col overflow-hidden rounded-xl border bg-black/35 ${i === 0 ? 'border-gold/50' : 'border-white/10'}`}>
+                <div className="truncate px-2 pt-2 text-center text-xs uppercase tracking-wider text-muted" title={e?.name}>{e?.name}</div>
+                {/* below 2K: echo on the left, set and main stat in the corners (as approved at 1080p);
+                    2K (`hires:`, 2200+ real screen pixels; index.css): the echo fills the area, cost / set / main stat in a row under it */}
+                <div className="relative mx-2 min-h-20 flex-1">
+                  {echoImg(p.echoId) && <img src={echoImg(p.echoId)} alt="" className="absolute inset-y-0 left-0 h-full w-[62%] object-contain object-left hires:inset-x-0 hires:w-full hires:object-center" />}
+                  <span className="absolute bottom-0 left-0 rounded border border-gold/40 bg-night-900 px-1 text-[0.625rem] font-semibold leading-tight text-gold hires:hidden">{e?.cost}</span>
+                  {setIcon && <img src={setIcon} alt={set!.name} title={set!.name} className="absolute right-0 top-1 h-6 w-6 hires:hidden" />}
+                  <div {...m} className={`absolute bottom-0 right-0 max-w-[70%] rounded px-1 text-right hires:hidden ${m.className}`}>{mainStat}</div>
+                </div>
+                <div className="mx-2 hidden items-center justify-between gap-2 border-t border-white/10 pt-1.5 hires:flex">
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <span className="rounded border border-gold/40 bg-night-900 px-1 text-xs font-semibold leading-tight text-gold">{e?.cost}</span>
+                    {setIcon && <img src={setIcon} alt={set!.name} title={set!.name} className="h-6 w-6" />}
+                  </div>
+                  <div {...m} className={`min-w-0 rounded px-1 text-right ${m.className}`}>{mainStat}</div>
+                </div>
+                <ul className="my-2 flex flex-col gap-1.5 px-2 text-sm hires:text-base">
+                  {p.subs.map((s) => {
+                    const t = target(s.stat);
+                    return (
+                      <li key={s.stat} {...t} className={`flex justify-between gap-2 rounded px-2 py-1 ${WEIGHT_ROW[weights[s.stat] ?? 'none']} ${t.className}`}>
+                        <span className="flex min-w-0 items-center gap-1.5 text-ink/80"><StatIcon k={s.stat} className="h-4 w-4" /><span className="truncate">{shortStat(s.stat)}</span></span>
+                        <span className="tabular font-semibold" style={{ color: rollColor(s.stat, s.value) }} title={rollTitle(s.stat, s.value)}>{fmt(s.stat, s.value)}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <div className="flex items-center justify-between gap-1 border-t border-white/10 px-3 py-2">
+                  <span className="text-xs uppercase tracking-[0.2em] text-muted">{ui.score}</span>
+                  {scores[i] && (
+                    <span title={i === weakest ? ui.weakestHint : undefined} className={`flex items-center rounded ${i === weakest ? 'ring-1 ring-[#ff6b8b]/70' : ''}`}>
+                      {i === weakest && <span className="px-0.5 text-[0.5625rem] text-[#ff9db1]" aria-label={ui.workOnThis}>▼</span>}
+                      <EchoScoreBadge s={scores[i]!} size="lg" />
+                    </span>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>
     </div>
   );
+}
+
+/** The game's icon for a stat; nothing when it wasn't mirrored. */
+function StatIcon({ k, className }: { k: StatKey; className: string }) {
+  const src = statImg(k);
+  return src ? <img src={src} alt="" aria-hidden className={`shrink-0 opacity-85 ${className}`} /> : null;
 }
 
 /** Final value of the hovered stat and every source that adds to it. */
@@ -205,7 +290,7 @@ function SourcesBox({ family, stats, pinned, onClear }: { family: Family | null;
                 </li>
               ))}
             </ul>
-            {pinned && <button onClick={onClear} className="mt-2 text-[11px] text-muted hover:text-ink">{ui.unpinStat}</button>}
+            {pinned && <button onClick={onClear} className="mt-2 text-[0.6875rem] text-muted hover:text-ink">{ui.unpinStat}</button>}
           </motion.div>
         )}
       </AnimatePresence>

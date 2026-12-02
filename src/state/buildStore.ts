@@ -5,7 +5,7 @@ import { persist } from 'zustand/middleware';
 import data from '../data/current';
 import { signatureOf } from '../engine/resonators';
 import type { GameEvent } from '../engine/rotation/machine';
-import type { Build, Effect, Enemy, ModKey, Teammate } from '../engine/types';
+import type { Build, EchoPiece, Effect, Enemy, ModKey, Teammate } from '../engine/types';
 
 /** Starting build for a character nobody has built yet: S0, signature weapon (or a 5★ of its type) at R1, no echoes. */
 export function defaultBuild(characterId: number): Build {
@@ -96,12 +96,32 @@ export const linkedMate = (characterId: number, builds: Builds, prev?: Teammate 
 /** A named copy of a build ("Crit set", "ER set"…), kept alongside the live build. */
 export interface SavedBuild { id: string; name: string; build: Build; savedAt: number }
 
+/**
+ * Echo bank: one inventory, like the game. Echoes on builds are the equipped ones; `bank` holds the spare ones.
+ * Equipping moves an echo (from the bank or another build), and whatever it replaces goes back to the bank.
+ */
+export interface BankEcho extends EchoPiece { id: string }
+/** where an echo to equip comes from: the bank, another build's slot, or a new one */
+export type EchoSource = { bank: string } | { char: number; slot: number } | { piece: EchoPiece };
+type History = { builds: Builds; bank: BankEcho[] };
+
 
 interface State {
   builds: Builds;
   activeId: number | null;
-  past: Builds[];
-  future: Builds[];
+  past: History[];
+  future: History[];
+  bank: BankEcho[];
+  /**
+   * Put an echo in a build's slot (a cost check is the caller's). The one it replaces goes where the new one came from
+   * (swapped with another build's slot, like the game) or to the bank.
+   */
+  equip: (characterId: number, slot: number, from: EchoSource) => void;
+  /** take an echo off a build into the bank */
+  unequip: (characterId: number, slot: number) => void;
+  addToBank: (pieces: EchoPiece[]) => void;
+  discardEcho: (id: string) => void;
+  editBankEcho: (id: string, piece: EchoPiece) => void;
   saved: SavedBuild[];
   /** a build opened from a share link: edited in place of the character's own build until kept or discarded */
   shared: Build | null;
@@ -120,7 +140,7 @@ interface State {
   keepShared: (how: 'replace' | 'copy', name?: string) => void;
   discardShared: () => void;
   /** replace everything (import) */
-  importAll: (d: { builds?: Builds; saved?: SavedBuild[]; teams?: Team[]; mainTeam?: string | null; rotations?: Rotation[] }) => void;
+  importAll: (d: { builds?: Builds; bank?: BankEcho[]; saved?: SavedBuild[]; teams?: Team[]; mainTeam?: string | null; rotations?: Rotation[] }) => void;
   teams: Team[];
   mainTeam: string | null;
   /** makes a team and points each member's teammates at the other two (linked to their builds) */
@@ -152,15 +172,61 @@ export const useBuilds = create<State>()(
   persist(
     (set, get) => {
       /** live edit with undo history */
-      const commit = (builds: Builds) => {
-        const { builds: prev, past } = get();
-        set({ builds, past: [...past.slice(-HISTORY + 1), prev], future: [] });
+      const commit = (builds: Builds, bank = get().bank) => {
+        const { builds: prev, bank: prevBank, past } = get();
+        set({ builds, bank, past: [...past.slice(-HISTORY + 1), { builds: prev, bank: prevBank }], future: [] });
       };
+      /** a build's echoes as five slots (empty = null), and back (trailing empty slots dropped) */
+      const slotsOf = (b: Build) => Array.from({ length: 5 }, (_, k) => b.echoes[k] ?? null);
+      const trim = (e: (EchoPiece | null)[]) => { const x = [...e]; while (x.length && !x[x.length - 1]) x.pop(); return x; };
+      const banked = (p: EchoPiece): BankEcho => ({ ...p, id: uid() });
       return {
         builds: {},
         activeId: null,
         past: [],
         future: [],
+        bank: [],
+        equip: (characterId, slot, from) => {
+          const builds = { ...get().builds };
+          let bank = get().bank;
+          let piece: EchoPiece | undefined;
+          let swap: ((old: EchoPiece) => void) | undefined;
+          if ('bank' in from) {
+            const x = bank.find((e) => e.id === from.bank);
+            if (!x) return;
+            bank = bank.filter((e) => e.id !== from.bank);
+            const { id: _, ...p } = x;
+            piece = p;
+          } else if ('char' in from) {
+            if (from.char === characterId && from.slot === slot) return;
+            const src = slotsOf(builds[from.char] ?? defaultBuild(from.char));
+            piece = src[from.slot] ?? undefined;
+            if (!piece) return;
+            src[from.slot] = null;
+            const put = (e: (EchoPiece | null)[]) => { builds[from.char] = { ...(builds[from.char] ?? defaultBuild(from.char)), echoes: trim(e) }; };
+            put(src);
+            swap = (old) => { const again = slotsOf(builds[from.char]); again[from.slot] = old; put(again); };
+          } else piece = from.piece;
+          const target = builds[characterId] ?? defaultBuild(characterId);
+          const slots = slotsOf(target);
+          const old = slots[slot];
+          slots[slot] = piece;
+          builds[characterId] = { ...target, echoes: trim(slots) };
+          if (old && swap) swap(old);
+          else if (old) bank = [...bank, banked(old)];
+          commit(builds, bank);
+        },
+        unequip: (characterId, slot) => {
+          const b = get().builds[characterId];
+          const slots = b ? slotsOf(b) : [];
+          const old = slots[slot];
+          if (!b || !old) return;
+          slots[slot] = null;
+          commit({ ...get().builds, [characterId]: { ...b, echoes: trim(slots) } }, [...get().bank, banked(old)]);
+        },
+        addToBank: (pieces) => commit(get().builds, [...get().bank, ...pieces.map(banked)]),
+        editBankEcho: (id, piece) => commit(get().builds, get().bank.map((e) => (e.id === id ? { ...piece, id } : e))),
+        discardEcho: (id) => commit(get().builds, get().bank.filter((e) => e.id !== id)),
         saved: [],
         shared: null,
         select: (id) => set({ activeId: id, ...(id ? { openTeam: null } : {}) }),
@@ -173,12 +239,12 @@ export const useBuilds = create<State>()(
         undo: () => {
           const { past, builds, future } = get();
           if (!past.length) return;
-          set({ builds: past[past.length - 1], past: past.slice(0, -1), future: [builds, ...future] });
+          set({ ...past[past.length - 1], past: past.slice(0, -1), future: [{ builds, bank: get().bank }, ...future] });
         },
         redo: () => {
           const { past, builds, future } = get();
           if (!future.length) return;
-          set({ builds: future[0], past: [...past, builds], future: future.slice(1) });
+          set({ ...future[0], past: [...past, { builds, bank: get().bank }], future: future.slice(1) });
         },
         saveAs: (name, build) => {
           const id = uid();
@@ -202,7 +268,7 @@ export const useBuilds = create<State>()(
           set({ shared: null });
         },
         discardShared: () => set({ shared: null }),
-        importAll: (d) => set({ builds: d.builds ?? {}, saved: d.saved ?? [], teams: withTeamEnemies(d.teams ?? [], d.builds ?? {}), mainTeam: d.mainTeam ?? null, rotations: d.rotations ?? [], past: [], future: [], shared: null }),
+        importAll: (d) => set({ builds: d.builds ?? {}, bank: d.bank ?? [], saved: d.saved ?? [], teams: withTeamEnemies(d.teams ?? [], d.builds ?? {}), mainTeam: d.mainTeam ?? null, rotations: d.rotations ?? [], past: [], future: [], shared: null }),
         teams: [],
         mainTeam: null,
         saveTeam: (team) => {
@@ -240,7 +306,7 @@ export const useBuilds = create<State>()(
         const s = old as Pick<State, 'builds' | 'teams'>;
         return (from < 1 ? { ...s, teams: withTeamEnemies(s.teams ?? [], s.builds ?? {}) } : s) as State;
       },
-      partialize: (s) => ({ builds: s.builds, activeId: s.activeId, saved: s.saved, teams: s.teams, mainTeam: s.mainTeam, rotations: s.rotations }),
+      partialize: (s) => ({ builds: s.builds, bank: s.bank, activeId: s.activeId, saved: s.saved, teams: s.teams, mainTeam: s.mainTeam, rotations: s.rotations }),
       // storage can be unavailable (private mode); persist then quietly does nothing
     },
   ),

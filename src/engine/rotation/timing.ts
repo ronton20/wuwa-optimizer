@@ -1,7 +1,9 @@
 import type { Character, GameData } from '../../data/types';
-import type { Effect } from '../types';
+import type { Build, Effect } from '../types';
 import type { GameEvent, Move, TimingKind } from './machine';
-import { RECORDED_TIMES } from '../resonators';
+import { RECORDED_TIMES, STATUS_ROWS } from '../resonators';
+import { STATUS_NAMES } from '../enums';
+import { KIT_INFLICTS, type Mark as Status } from './status';
 
 /**
  * Default action times in seconds, by kind of action. Placeholders until clip / recording timings land;
@@ -34,11 +36,25 @@ export function actionTime(character: string, move: Pick<Move, 'label' | 'timing
   return { seconds: DEFAULT_TIMES[move.timing], source: 'default' };
 }
 
+/**
+ * What starts a timed buff: an action, inflicting a Negative Status ("inflict:Havoc Bane"), a hit with damage ("hit"),
+ * or a hit on a target that has a status ("hit:Spectro Frazzle"; "hit:any" = any Negative Status).
+ */
+export type Trigger = GameEvent | `inflict:${Status}` | 'hit' | `hit:${Status}` | 'hit:any';
+
 export interface TimedRule {
   /** events that start (or refresh) the buff ("After Intro or Liberation": either) */
-  on: GameEvent[];
+  on: Trigger[];
   /** whose event: the effect's owner (the build's Resonator, or the teammate it comes from) */
   seconds: number;
+  /** anyone in the team's event counts ("Team inflicted …"), not only the owner's */
+  anyone?: true;
+  /** up while the target has one of these Negative Statuses ("Target has Aero Erosion"); `on` / `seconds` unused */
+  whileOn?: Status[];
+  /** a stack buff whose stacks are this status's stacks on the target ("Havoc Bane stacks on the target") */
+  stacksOf?: Status;
+  /** a stack buff counted from its `on` events (the effect's `stackOn`); `seconds` = how long stacks last */
+  stack?: { max: number; cooldown: number; each: boolean; gain: number };
   /** Outro buffs that only reach the Resonator switched in, and end when they leave */
   incomingOnly?: boolean;
   /** only when the starting event carried at least this much of a tag (Suisui's 400+ / 600 Floral Epistle Outro) */
@@ -46,7 +62,7 @@ export interface TimedRule {
 }
 
 const plain = (s: string) => s.replace(/\[\/?c[^\]]*\]/g, '').replace(/\s+/g, ' ');
-const secondsIn = (s: string) => { const m = plain(s).match(/\bfor (\d+(?:\.\d+)?)s\b/); return m ? Number(m[1]) : undefined; };
+const secondsIn = (s: string) => { const m = plain(s).match(/\bfor (\d+(?:\.\d+)?) ?s\b/); return m ? Number(m[1]) : undefined; };
 
 /** Which events in a condition's own words start it ("After Intro or Liberation" → intro, liberation). */
 function eventsOf(label: string): GameEvent[] {
@@ -60,7 +76,7 @@ function eventsOf(label: string): GameEvent[] {
 /**
  * How long a buff lasts, if the engine can tell. Outro buffs from teammates: from the Outro skill's own text
  * ("for 20s", default 14s). Other toggles starting with a plain action ("After casting Resonance Liberation")
- * that also say how long they last. Anything else stays a toggle.
+ * that also say how long they last. Negative Status triggers (see `timedRule`). Anything else stays a toggle.
  */
 /** The game text an effect comes from: its weapon passive, sonata piece or main echo skill. */
 function sourceText(e: Effect, data?: GameData): string {
@@ -81,13 +97,47 @@ const PHRASE: Record<GameEvent, RegExp> = {
 };
 
 /** Seconds from the sentence of a text that talks about the event ("…after casting Resonance Liberation … for 15s"). */
-function secondsFor(text: string, on: GameEvent[]) {
-  const sentences = plain(text).split(/(?<=\.)\s/).filter((x) => secondsIn(x) !== undefined);
-  const hit = sentences.find((x) => on.some((ev) => PHRASE[ev].test(x))) ?? (sentences.length === 1 ? sentences[0] : undefined);
+function secondsFor(text: string, on: (GameEvent | RegExp)[], onlySentence = true) {
+  // "Crit. Rate" doesn't end a sentence
+  const sentences = plain(text).split(/(?<=(?<!Crit)\.)\s/).filter((x) => secondsIn(x) !== undefined);
+  const hit = sentences.find((x) => on.some((ev) => (typeof ev === 'string' ? PHRASE[ev] : ev).test(x))) ?? (onlySentence && sentences.length === 1 ? sentences[0] : undefined);
   return hit ? secondsIn(hit) : undefined;
 }
 
-export function timedRule(e: Effect, owner: Character | undefined, data?: GameData): TimedRule | undefined {
+const STATUSES: Status[] = [...STATUS_NAMES, 'Unseen Snare'];
+
+/** "Inflicted Havoc Bane" / "Team inflicted a Negative Status" / "Target has Aero Erosion": the statuses, or undefined
+ * when any part isn't a Negative Status the simulator tracks ("…or gained Unison", Tune Strain). */
+function statusCondition(label: string): { statuses: Status[]; team: boolean; target: boolean } | undefined {
+  const m = label.match(/^(Team )?(?:inflicted|inflicting|applied) (.+)$/i) ?? label.match(/^()Target has (.+)$/);
+  if (!m) return undefined;
+  const parts = m[2].split(/ or | \/ /).map((x) => x.trim());
+  const statuses = parts.flatMap((p) => (/^a Negative Status$/i.test(p) ? STATUSES : STATUSES.filter((s) => s === p)));
+  if (parts.some((p) => !/^a Negative Status$/i.test(p) && !STATUSES.includes(p as Status))) return undefined;
+  return { statuses, team: !!m[1], target: /^Target has/.test(label) };
+}
+
+/** Can this Resonator inflict the status in a rotation (a skill line of theirs inflicts it)? Glacio Bite is Chafe. */
+const inflicts = (name: string | undefined, s: Status) => !!name && (Object.values(STATUS_ROWS[name] ?? {}).some((i) => i.status === s) || !!KIT_INFLICTS[name]?.includes(s));
+
+/**
+ * `build` (the build the effect is collected for, with its team) lets Negative Status triggers be timed: only when
+ * someone who can set them off inflicts that status in a rotation; otherwise they stay toggles.
+ */
+export function timedRule(e: Effect, owner: Character | undefined, data?: GameData, build?: Build): TimedRule | undefined {
+  const team = () => [owner?.name, ...(build && data ? [build.characterId, ...(build.team ?? []).map((t) => t?.characterId)].map((id) => data.characters.find((c) => c.id === id)?.name) : [])];
+  if (e.condition?.kind === 'stacks' && e.stackOn) {
+    // stacks from events; ones that need a status (inflicting it, hitting a target with it) only when someone inflicts it
+    const needs = e.stackOn.on.map((x) => (x === 'hit:any' ? STATUS_NAMES : /^(?:inflict|hit):/.test(x) ? [x.replace(/^\w+:/, '') as Status] : undefined));
+    if (needs.every((n) => n) && !needs.some((n) => n!.some((s) => team().some((name) => inflicts(name, s))))) return undefined;
+    const { on, seconds, cooldown = 0, each = false, gain = 1 } = e.stackOn;
+    return { on, seconds, stack: { max: e.condition.max, cooldown, each, gain } };
+  }
+  if (e.condition?.kind === 'stacks') {
+    // "Havoc Bane stacks on the target" / "Aero Erosion stacks": the status's stacks, when someone in the team inflicts it
+    const s = STATUSES.find((x) => e.condition!.label === `${x} stacks` || e.condition!.label === `${x} stacks on the target`);
+    return s && build && team().some((n) => inflicts(n, s)) ? { on: [], seconds: 0, stacksOf: s } : undefined;
+  }
   if (!e.condition || e.condition.kind !== 'toggle') return undefined;
   const fromTeammate = /^t\d\./.test(e.id);
   const outroText = owner?.skills.find((s) => s.kind === 'Outro')?.description ?? '';
@@ -100,9 +150,20 @@ export function timedRule(e: Effect, owner: Character | undefined, data?: GameDa
     const need = `${e.condition.label} ${e.text}`.match(/(\d+)\+? Floral Epistle/);
     return { on: ['outro'], seconds: secondsIn(e.text) ?? secondsIn(sentence ?? text) ?? 14, incomingOnly, ...(need ? { needs: { tag: 'Floral Epistle', min: Number(need[1]) } } : {}) };
   }
-  const on = eventsOf(e.condition.label);
   // a sequence buff's duration is in the sequence's own text ("for 30s")
   const sq = e.source.replace(/^Teammate \d \([^)]+\) · /, '').match(/^S(\d) ·/);
+  const status = statusCondition(e.condition.label);
+  if (status) {
+    const who = status.team || status.target ? team() : [owner?.name];
+    const statuses = status.statuses.filter((s) => who.some((n) => inflicts(n, s)));
+    if (!build || !statuses.length) return undefined;
+    if (status.target) return { on: [], seconds: 0, whileOn: statuses };
+    const seconds = secondsIn(e.text) ?? (sq ? secondsIn(owner?.sequences?.[Number(sq[1]) - 1]?.description ?? '') : undefined)
+      // only a sentence about inflicting it ("After inflicting Glacio Chafe … for 12s"), not just any duration in the text
+      ?? secondsFor(sourceText(e, data), statuses.map((s) => new RegExp(`\\b(?:inflict|appl)\\w* (?:\\w+ ){0,2}${s}`, 'i')), false);
+    return seconds ? { on: statuses.map((s) => `inflict:${s}` as const), seconds, ...(status.team ? { anyone: true as const } : {}) } : undefined;
+  }
+  const on = eventsOf(e.condition.label);
   if (!on.length) return undefined;
   // the duration: the effect's own text, its sequence's text, or its weapon / sonata / echo text
   const seconds = secondsIn(e.text) ?? (sq ? secondsIn(owner?.sequences?.[Number(sq[1]) - 1]?.description ?? '') : undefined) ?? secondsFor(sourceText(e, data), on);

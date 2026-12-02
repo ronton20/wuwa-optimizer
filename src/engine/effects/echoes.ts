@@ -11,12 +11,12 @@ type SetDef = Omit<Effect, 'group' | 'source'>;
  * Buffs that only reach the NEXT Resonator (Outro sets) live in team.ts (TEAM_SETS).
  */
 const SET_CONDITIONAL: Record<string, Record<number, SetDef[]>> = {
-  'Freezing Frost': { 5: [{ id: 's.frost.5', text: 'Basic / Heavy Attack: Glacio DMG +10% per stack', condition: stk('Freezing Frost stacks', 3), mods: [{ key: 'dmgGlacio', value: 10 }] }] },
+  'Freezing Frost': { 5: [{ id: 's.frost.5', text: 'Basic / Heavy Attack: Glacio DMG +10% per stack', condition: stk('Freezing Frost stacks', 3), mods: [{ key: 'dmgGlacio', value: 10 }], stackOn: { on: ['basic', 'heavy'], seconds: 15, each: true } }] }, // "each stack lasts 15s"
   'Molten Rift': { 5: [{ id: 's.molten.5', text: 'After Resonance Skill: Fusion DMG +30%', condition: tog('After Resonance Skill'), mods: [{ key: 'dmgFusion', value: 30 }] }] },
-  'Void Thunder': { 5: [{ id: 's.void.5', text: 'Heavy Attack / Resonance Skill: Electro DMG +15% per stack', condition: stk('Void Thunder stacks', 2), mods: [{ key: 'dmgElectro', value: 15 }] }] },
+  'Void Thunder': { 5: [{ id: 's.void.5', text: 'Heavy Attack / Resonance Skill: Electro DMG +15% per stack', condition: stk('Void Thunder stacks', 2), mods: [{ key: 'dmgElectro', value: 15 }], stackOn: { on: ['heavy', 'skill'], seconds: 15, each: true } }] },
   'Sierra Gale': { 5: [{ id: 's.sierra.5', text: 'After Intro Skill: Aero DMG +30%', condition: tog('After Intro Skill'), mods: [{ key: 'dmgAero', value: 30 }] }] },
   'Celestial Light': { 5: [{ id: 's.celestial.5', text: 'After Intro Skill: Spectro DMG +30%', condition: tog('After Intro Skill'), mods: [{ key: 'dmgSpectro', value: 30 }] }] },
-  'Havoc Eclipse': { 5: [{ id: 's.eclipse.5', text: 'Basic / Heavy Attack: Havoc DMG +7.5% per stack', condition: stk('Havoc Eclipse stacks', 4), mods: [{ key: 'dmgHavoc', value: 7.5 }] }] },
+  'Havoc Eclipse': { 5: [{ id: 's.eclipse.5', text: 'Basic / Heavy Attack: Havoc DMG +7.5% per stack', condition: stk('Havoc Eclipse stacks', 4), mods: [{ key: 'dmgHavoc', value: 7.5 }], stackOn: { on: ['basic', 'heavy'], seconds: 15, each: true } }] },
   'Rejuvenating Glow': { 5: [{ id: 's.rejuv.5', text: 'Healing allies: team ATK +15%', condition: tog('Healed an ally'), mods: [{ key: 'atkPct', value: 15 }] }] },
   'Lingering Tunes': { 5: [
     { id: 's.tunes.5', text: 'On field: ATK +5% every 1.5s (max 4)', condition: stk('Lingering Tunes stacks', 4), mods: [{ key: 'atkPct', value: 5 }] },
@@ -24,7 +24,7 @@ const SET_CONDITIONAL: Record<string, Record<number, SetDef[]>> = {
   ] },
   'Frosty Resolve': { 5: [
     { id: 's.frosty.5', text: 'After Resonance Skill: Glacio DMG +22.5%', condition: tog('After Resonance Skill'), mods: [{ key: 'dmgGlacio', value: 22.5 }] },
-    { id: 's.frosty.5.lib', text: 'Each Resonance Liberation: Resonance Skill DMG +18% (max 2)', condition: stk('Frosty Resolve stacks', 2), mods: [{ key: 'dmgSkill', value: 18 }] },
+    { id: 's.frosty.5.lib', text: 'Each Resonance Liberation: Resonance Skill DMG +18% (max 2)', condition: stk('Frosty Resolve stacks', 2), mods: [{ key: 'dmgSkill', value: 18 }], stackOn: { on: ['liberation'], seconds: 5 } },
   ] },
   'Eternal Radiance': { 5: [
     { id: 's.radiance.5', text: 'Inflicting Spectro Frazzle: Crit. Rate +20%', condition: tog('Inflicted Spectro Frazzle'), mods: [{ key: 'critRate', value: 20 }] },
@@ -53,7 +53,7 @@ const SET_CONDITIONAL: Record<string, Record<number, SetDef[]>> = {
   'Thread of Severed Fate': { 3: [{ id: 's.thread.3', text: 'Inflicting Havoc Bane: ATK +20%, Liberation DMG +30%', condition: tog('Inflicted Havoc Bane'), mods: [{ key: 'atkPct', value: 20 }, { key: 'dmgLib', value: 30 }] }] },
   'Halo of Starry Radiance': { 5: [{ id: 's.halo.5', text: 'Healing: team ATK +0.2% per 1% Off-Tune Buildup Rate (20% at 100%, max 25%)', condition: tog('Healed a Resonator'), mods: [{ key: 'atkPct', value: 20 }] }] },
   'Rite of Gilded Revelation': { 5: [
-    { id: 's.rite.5', text: 'Basic Attack DMG: Spectro DMG +10% per stack', condition: stk('Rite of Gilded Revelation stacks', 3), mods: [{ key: 'dmgSpectro', value: 10 }] },
+    { id: 's.rite.5', text: 'Basic Attack DMG: Spectro DMG +10% per stack', condition: stk('Rite of Gilded Revelation stacks', 3), mods: [{ key: 'dmgSpectro', value: 10 }], stackOn: { on: ['basic'], seconds: 5 } },
     { id: 's.rite.5.lib', text: 'At 3 stacks, after Resonance Liberation: Basic Attack DMG +40%', condition: tog('Liberation at 3 stacks'), mods: [{ key: 'dmgBasic', value: 40 }] },
   ] },
   'Trailblazing Star': { 5: [{ id: 's.trail.5', text: 'Inflicting Fusion Burst / Tune Rupture - Shifting: Crit. Rate +20%, Fusion DMG +20%', condition: tog('Inflicted Fusion Burst or Tune Rupture - Shifting'), mods: [{ key: 'critRate', value: 20 }, { key: 'dmgFusion', value: 20 }] }] },

@@ -95,3 +95,42 @@ describe('teams own the enemy', () => {
     expect(teamBuild(1109, [HIYUKI, 1109], S().builds, { enemy: undefined }).enemy).toBeUndefined();
   });
 });
+
+describe('echo bank: one inventory', () => {
+  const LUCILLA = 1109;
+  const piece = (echoId: number) => ({ echoId, setId: 1, main: { stat: 'atkPct' as const, value: 33 }, subs: [] });
+  beforeEach(() => S().importAll({}));
+
+  it('equipping from the bank moves the echo; the one it replaces goes back to the bank', () => {
+    S().addToBank([piece(1), piece(2)]);
+    const [a, b] = S().bank;
+    S().equip(HIYUKI, 0, { bank: a.id });
+    expect(S().builds[HIYUKI].echoes.map((e) => e?.echoId)).toEqual([1]);
+    expect(S().bank.map((e) => e.echoId)).toEqual([2]);
+    S().equip(HIYUKI, 0, { bank: b.id });
+    expect(S().builds[HIYUKI].echoes.map((e) => e?.echoId)).toEqual([2]);
+    expect(S().bank.map((e) => e.echoId)).toEqual([1]);
+  });
+
+  it("taking another build's echo swaps the two, like the game; unequip sends it to the bank", () => {
+    S().equip(HIYUKI, 0, { piece: piece(1) });
+    S().equip(LUCILLA, 0, { piece: piece(2) });
+    S().equip(HIYUKI, 0, { char: LUCILLA, slot: 0 });
+    expect(S().builds[HIYUKI].echoes[0]?.echoId).toBe(2);
+    expect(S().builds[LUCILLA].echoes[0]?.echoId).toBe(1);
+    expect(S().bank).toEqual([]);
+    S().unequip(LUCILLA, 0);
+    expect(S().builds[LUCILLA].echoes).toEqual([]);
+    expect(S().bank.map((e) => e.echoId)).toEqual([1]);
+  });
+
+  it('undo restores the builds and the bank together (no echo is lost or copied)', () => {
+    S().addToBank([piece(1)]);
+    S().equip(HIYUKI, 0, { bank: S().bank[0].id });
+    S().undo();
+    expect(S().bank.map((e) => e.echoId)).toEqual([1]);
+    expect(S().builds[HIYUKI]).toBeUndefined();
+    S().redo();
+    expect(S().bank).toEqual([]);
+  });
+});

@@ -151,7 +151,7 @@ export function RotationScreen({ teamId }: { teamId: string }) {
         {memberBuilds[optFor ?? members[0]] && <OptimizeTab key={optFor ?? members[0]} build={memberBuilds[optFor ?? members[0]]} />}
       </Modal>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
       <div className="min-w-0 space-y-6">
       <Summary result={result} members={members} rot={rot} onSave={save} />
 
@@ -249,7 +249,7 @@ function Summary({ result, members, rot, onSave }: { result: SimResult; members:
 
 function Meter({ label, value, max, tint }: { label: string; value: number; max: number; tint?: string }) {
   return (
-    <div className="text-[10px] text-muted" title={`${label} ${Math.floor(value)} / ${max}`}>
+    <div className="text-[0.625rem] text-muted" title={`${label} ${Math.floor(value)} / ${max}`}>
       <div className="flex justify-between"><span>{label}</span><span className="tabular text-ink">{Math.floor(value)}/{max}</span></div>
       <div className="mt-0.5 h-1 overflow-hidden rounded-full bg-white/10">
         <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, (value / max) * 100)}%`, background: tint ?? 'var(--accent)' }} />
@@ -274,8 +274,8 @@ function Palette({ charId, build, state, afterIntro, last, startConcerto, startE
       <div className="mb-2 flex items-center gap-2">
         {head && <img src={head} alt="" className="h-8 w-8 rounded-full object-cover" style={{ boxShadow: `0 0 0 2px ${color(charId)}` }} />}
         <span className="font-display tracking-wide">{c.name}</span>
-        {afterIntro && <span className="ml-auto rounded-full border border-[var(--accent)] px-2 py-0.5 text-[10px] uppercase tracking-wider text-ink/90" title={ui.afterIntroHint}>{ui.afterIntro}</span>}
-        {state.air && <span className={`${afterIntro ? '' : 'ml-auto '}rounded-full border border-white/20 px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted`} title="In the air: Basic and Skill do their mid-air versions">Mid-air</span>}
+        {afterIntro && <span className="ml-auto rounded-full border border-[var(--accent)] px-2 py-0.5 text-[0.625rem] uppercase tracking-wider text-ink/90" title={ui.afterIntroHint}>{ui.afterIntro}</span>}
+        {state.air && <span className={`${afterIntro ? '' : 'ml-auto '}rounded-full border border-white/20 px-2 py-0.5 text-[0.625rem] uppercase tracking-wider text-muted`} title="In the air: Basic and Skill do their mid-air versions">Mid-air</span>}
       </div>
       <div className="mb-2 grid grid-cols-2 gap-x-3 gap-y-1">
         <Meter label="Concerto" value={concerto} max={100} tint={concerto >= 100 ? '#f2d27a' : undefined} />
@@ -289,14 +289,14 @@ function Palette({ charId, build, state, afterIntro, last, startConcerto, startE
           const ready = move.special && !move.warn;
           return (
             <button key={b.id} onClick={() => onPress(b.id)} title={`${move.label}${ready ? `\n${ui.moveReady}` : ''}${move.warn ? `\n⚠ ${move.warn}` : ''}${b.hint ? `\n${b.hint}` : ''}`}
-              className="group flex w-[4.6rem] flex-col items-center gap-1 rounded-xl p-1.5 text-[10px] leading-tight text-muted transition hover:bg-white/5 hover:text-ink active:scale-95">
+              className="group flex w-[4.6rem] flex-col items-center gap-1 rounded-xl p-1.5 text-[0.625rem] leading-tight text-muted transition hover:bg-white/5 hover:text-ink active:scale-95">
               <span className={`relative grid h-10 w-10 place-items-center rounded-full border bg-night-900 transition group-hover:border-[var(--accent)] ${ready ? 'border-[var(--accent)]' : 'border-white/15'}`}
                 style={ready ? { boxShadow: '0 0 12px color-mix(in oklab, var(--accent) 70%, transparent)' } : undefined}>
                 {icon ? <img src={icon} alt="" className="h-7 w-7 object-contain" /> : <span className="font-display text-sm">{b.label[0]}</span>}
                 {move.warn && <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-fusion" />}
               </span>
               <span className="text-center text-ink/90">{b.label}</span>
-              {move.timing !== 'echo' && bare(move.label) !== b.label && <span className="line-clamp-2 text-center text-[9px] text-muted">{bare(move.label)}</span>}
+              {move.timing !== 'echo' && bare(move.label) !== b.label && <span className="line-clamp-2 text-center text-[0.5625rem] text-muted">{bare(move.label)}</span>}
             </button>
           );
         })}
@@ -405,7 +405,7 @@ function Strip({ rot, result, builds, selected, hover, onSelect, onHover, onRemo
           return (
             <motion.li key={keys[i]} layout="position" transition={SLIDE} className="flex items-center">
               {pos > 0 && (swap
-                ? <span className="mx-1.5 flex items-center gap-1 text-[10px] text-muted" title={swap === 'intro' ? 'Switch with full Concerto: Outro → Intro' : 'Switch without Outro / Intro (Concerto not full)'}>
+                ? <span className="mx-1.5 flex items-center gap-1 text-[0.625rem] text-muted" title={swap === 'intro' ? 'Switch with full Concerto: Outro → Intro' : 'Switch without Outro / Intro (Concerto not full)'}>
                     <span className="h-px w-3 bg-white/20" />
                     {swap === 'intro' ? <img src={skillIcon(rot.steps[pos].char, 'Intro')} alt="Intro" className="h-4 w-4 opacity-80" /> : <span>⇄</span>}
                     <span className="h-px w-3 bg-white/20" />
@@ -559,7 +559,7 @@ function Timeline({ result, members, hover, onHover, onSelect, onRemove }: { res
       <SectionTitle>Timeline</SectionTitle>
       {/* a long rotation's lanes scroll here instead of stretching the page */}
       <div className="glass max-h-[26rem] overflow-y-auto rounded-2xl p-4 scroll-thin">
-        <div className="relative ml-56 h-4 text-[10px] text-muted">
+        <div className="relative ml-56 h-4 text-[0.625rem] text-muted">
           {ticks.map((t) => <span key={t} className="absolute -translate-x-1/2 tabular" style={{ left: pct(t) }}>{t}s</span>)}
         </div>
         <div className="flex items-center">
@@ -607,7 +607,7 @@ ${ui.removeHint}`}
         {result.lanes.length === 0 && <p className="mt-3 text-xs text-muted">No timed buffs went up in this rotation.</p>}
         {result.lanes.map((l) => (
           <div key={l.key} className="mt-1.5 flex items-center">
-            <span className="w-56 shrink-0 truncate pr-2 text-xs" title={`${char(l.owner).name} · ${l.label} · ${l.rule.seconds}s after ${l.rule.on.join(' or ')}${l.rule.incomingOnly ? ', for the Resonator switched in, until they leave' : ''}`}>
+            <span className="w-56 shrink-0 truncate pr-2 text-xs" title={`${char(l.owner).name} · ${l.label} · ${l.rule.whileOn ? ui.laneWhileOn(l.rule.whileOn) : l.rule.stacksOf ? ui.laneStacksOf(l.rule.stacksOf) : l.rule.stack ? ui.laneStacks(l.rule.seconds, l.rule.on, l.rule.stack.max) : ui.laneAfter(l.rule.seconds, l.rule.on, l.rule.anyone)}${l.rule.incomingOnly ? ', for the Resonator switched in, until they leave' : ''}`}>
               <span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: color(l.owner) }} />{l.label}
             </span>
             <div className="relative h-3 flex-1 rounded bg-white/5">

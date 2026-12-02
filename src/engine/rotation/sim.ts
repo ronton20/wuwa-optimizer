@@ -2,11 +2,12 @@ import type { Character, GameData, NegativeStatus, Skill, SkillKind } from '../.
 import { computeDamage, ECHO_ROW, echoSkill, matches, type HitContext } from '../damage/damage';
 import { collectEffects, inMode, resolveEffects } from '../effects';
 import type { ActiveEffect, Build, Effect } from '../types';
-import { skillOfRow, UNISON_RESPONSE, type GameEvent, type Machine, type MachineState, type Move, type RowRef } from './machine';
+import { skillOfRow, UNISON_RESPONSE, type Machine, type MachineState, type Move, type RowRef } from './machine';
 import { machineFor } from './machineFor';
 import { statusDamage, statusRow } from '../damage/negativeStatus';
+import { STATUS_NAMES } from '../enums';
 import { SNOW_RUST_BITE, statusTracker, type ChafeInfo, type StatusHit } from './status';
-import { actionTime, characterOf, timedRule, weaponConcerto, type TimedRule } from './timing';
+import { actionTime, characterOf, timedRule, weaponConcerto, type TimedRule, type Trigger } from './timing';
 
 /** One press in the rotation. Switching to another Resonator happens before their first press. */
 export interface RotationStep {
@@ -93,7 +94,7 @@ export interface SimResult {
   swaps: Record<number, 'intro' | 'quick'>;
 }
 
-interface Event { char: number; event: GameEvent; t: number; incoming?: number; leftAt?: number; tags?: Record<string, number> }
+interface Event { char: number; event: Trigger; t: number; incoming?: number; leftAt?: number; tags?: Record<string, number> }
 
 /** "Outro · Rippling Waters — Reflecting Shadows (400+ Floral Epistle)" */
 const short = (e: Effect) => `${e.source.replace(/^Teammate \d \([^)]+\) · /, '')}${e.condition?.label ? ` — ${e.condition.label}` : ''}`;
@@ -169,7 +170,7 @@ export function simulate(rotation: Pick<Rotation, 'steps' | 'freezeLiberation' |
       // only the Resonance Mode the build has picked (Lucilla: Glacio Chafe or Echo)
       for (const e of collectEffects(b, data).filter((x) => inMode(x, b.conditions))) {
         const owner = ownerOf(e, b);
-        const rule = timedRule(e, characterOf(data, owner), data);
+        const rule = timedRule(e, characterOf(data, owner), data, b);
         if (rule) m.set(e.id, { rule, owner, effect: e });
       }
       rules.set(b.characterId, m);
@@ -179,9 +180,10 @@ export function simulate(rotation: Pick<Rotation, 'steps' | 'freezeLiberation' |
 
   const events: Event[] = [];
   const isUp = (rule: TimedRule, owner: number, char: number, t: number) => {
+    if (rule.whileOn) return rule.whileOn.some((s) => tracker.has(s, t));
     for (let i = events.length - 1; i >= 0; i--) {
       const ev = events[i];
-      if (ev.char !== owner || !rule.on.includes(ev.event) || ev.t > t) continue;
+      if ((!rule.anyone && ev.char !== owner) || !rule.on.includes(ev.event) || ev.t > t) continue;
       if (t - ev.t >= rule.seconds) return false;
       if (rule.needs && (ev.tags?.[rule.needs.tag] ?? 0) < rule.needs.min) return false;
       if (rule.incomingOnly) return ev.incoming === char && (ev.leftAt === undefined || ev.leftAt > t);
@@ -190,13 +192,41 @@ export function simulate(rotation: Pick<Rotation, 'steps' | 'freezeLiberation' |
     return false;
   };
 
+  // timed buffs up for a Resonator at time t: id → stacks for stack buffs that count a status on the target, else -1
+  type Up = Map<string, number>;
+  const upFor = (r: ReturnType<typeof rulesFor>, char: number, t: number): Up => new Map([...r].flatMap(([id, x]): [string, number][] => {
+    if (x.rule.stacksOf || x.rule.stack) { const n = x.rule.stacksOf ? tracker.stacks(x.rule.stacksOf, t) : stacksAt(x.rule, x.owner, t); return n > 0 ? [[id, n]] : []; }
+    return isUp(x.rule, x.owner, char, t) ? [[id, -1]] : [];
+  }));
+  const upKey = (up: Up) => [...up].map(([k, v]) => `${k}:${v}`).sort().join(',');
+  /** a timed buff's level: off when it isn't up, its stacks on the target, or its own level */
+  const timedLevel = (r: ReturnType<typeof rulesFor>, up: Up, a: ActiveEffect) => (!r.has(a.effect.id) ? undefined : !up.has(a.effect.id) ? 0 : up.get(a.effect.id)! >= 0 ? up.get(a.effect.id)! : a.level);
+
+  /** Stacks of a counted stack buff at time t, from its events so far (one gain per move). */
+  const stacksAt = (rule: TimedRule, owner: number, t: number) => {
+    const st = rule.stack!;
+    let n = 0, last = -Infinity, gained = -Infinity;
+    const times: number[] = [];
+    for (const ev of events) {
+      if (ev.t > t) break;
+      if ((!rule.anyone && ev.char !== owner) || !rule.on.includes(ev.event)) continue;
+      if (ev.t - gained < Math.max(st.cooldown, 1e-9)) continue;
+      gained = ev.t;
+      if (st.each) { for (let k = 0; k < st.gain; k++) times.push(ev.t); continue; }
+      if (ev.t - last >= rule.seconds) n = 0;
+      n = Math.min(st.max, n + st.gain);
+      last = ev.t;
+    }
+    return st.each ? Math.min(st.max, times.filter((x) => t - x < rule.seconds).length) : t - last < rule.seconds ? n : 0;
+  };
+
   const cache = new Map<string, number>();
-  const rowDamage = (b: Build, ref: RowRef, up: Set<string>, levels?: Record<string, number>) => {
-    const key = `${b.characterId}|${ref.skillKind}|${ref.row}|${ref.bonus?.times ?? 0}|${ref.times ?? 1}|${[...up].sort().join(',')}|${JSON.stringify(levels ?? {})}`;
+  const rowDamage = (b: Build, ref: RowRef, up: Up, levels?: Record<string, number>) => {
+    const key = `${b.characterId}|${ref.skillKind}|${ref.row}|${ref.bonus?.times ?? 0}|${ref.times ?? 1}|${upKey(up)}|${JSON.stringify(levels ?? {})}`;
     if (!cache.has(key)) {
       const r = rulesFor(b);
       // stacks the move sets itself (only for effects that are on), then timed buffs
-      const level = (a: ActiveEffect) => (levels && a.effect.id in levels && a.level > 0 ? levels[a.effect.id] : r.has(a.effect.id) ? (up.has(a.effect.id) ? a.level : 0) : undefined);
+      const level = (a: ActiveEffect) => (levels && a.effect.id in levels && a.level > 0 ? levels[a.effect.id] : timedLevel(r, up, a));
       const { hits } = computeDamage(b, data, { noBreakdown: true, only: { skillKind: ref.skillKind, row: ref.row }, level, echo: ref.skillKind === 'Echo' });
       let value = hits.reduce((s, h) => s + h.avg * h.count, 0);
       if (ref.bonus && hits.length) {
@@ -213,8 +243,8 @@ export function simulate(rotation: Pick<Rotation, 'steps' | 'freezeLiberation' |
   };
   // which buffs count for a move: on (level > 0 after timing) and reaching at least one of its hits
   const usedCache = new Map<string, string[]>();
-  const used = (b: Build, move: Move, up: Set<string>) => {
-    const key = `${b.characterId}|${move.rows.map((r) => `${r.skillKind}:${r.row}`).join(';')}|${[...up].sort().join(',')}`;
+  const used = (b: Build, move: Move, up: Up) => {
+    const key = `${b.characterId}|${move.rows.map((r) => `${r.skillKind}:${r.row}`).join(';')}|${upKey(up)}`;
     if (!usedCache.has(key)) {
       const c = characterOf(data, b.characterId)!;
       const echo = echoSkill(b, data);
@@ -250,10 +280,10 @@ export function simulate(rotation: Pick<Rotation, 'steps' | 'freezeLiberation' |
     const b = builds[h.by];
     if (!b) return 0;
     const r = rulesFor(b);
-    const up = new Set([...r].filter(([, x]) => isUp(x.rule, x.owner, h.by, at)).map(([id]) => id));
-    const key = `${h.by}|${h.status}|${h.pct}|${h.amplify}|${[...up].sort().join(',')}`;
+    const up = upFor(r, h.by, at);
+    const key = `${h.by}|${h.status}|${h.pct}|${h.amplify}|${upKey(up)}`;
     if (!statusCache.has(key)) {
-      statusCache.set(key, statusDamage(b, data, h.status, h.pct, { amplify: h.amplify, level: (a) => (r.has(a.effect.id) ? (up.has(a.effect.id) ? a.level : 0) : undefined) }));
+      statusCache.set(key, statusDamage(b, data, h.status, h.pct, { amplify: h.amplify, level: (a) => timedLevel(r, up, a) }));
     }
     return statusCache.get(key)!;
   };
@@ -284,8 +314,8 @@ export function simulate(rotation: Pick<Rotation, 'steps' | 'freezeLiberation' |
     let always: string[] = [];
     if (b) {
       const r = rulesFor(b);
-      const up = new Set([...r].filter(([, x]) => isUp(x.rule, x.owner, char, t)).map(([id]) => id));
-      for (const id of up) buffs.push(short(r.get(id)!.effect));
+      const up = upFor(r, char, t);
+      for (const [id, n] of up) buffs.push(`${short(r.get(id)!.effect)}${n >= 0 ? ` ×${n}` : ''}`);
       for (const row of move.rows) hits.push({ row, value: rowDamage(b, row, up, move.levels) });
       if (move.rows.length) always = used(b, move, up);
     } else warn.push(`${c.name} has no build yet`);
@@ -326,6 +356,13 @@ export function simulate(rotation: Pick<Rotation, 'steps' | 'freezeLiberation' |
     byChar[char] = (byChar[char] ?? 0) + own;
     // Negative Statuses on the target: ticks due by now, and what this move inflicts (counted for whoever applied them)
     const st = tracker.step({ t, char, onField: char, move, events });
+    for (const a of st.applied) events.push({ char: a.by, event: `inflict:${a.s}`, t });
+    // hits, and hits on a target with a status (after this move's own inflictions)
+    if (move.rows.length) {
+      const marks = (['Unseen Snare', ...STATUS_NAMES] as const).filter((s) => tracker.has(s, t));
+      events.push({ char, event: 'hit', t }, ...marks.map((s) => ({ char, event: `hit:${s}` as const, t })));
+      if (marks.some((s) => s !== 'Unseen Snare')) events.push({ char, event: 'hit:any', t });
+    }
     const sh = statusHits(st.hits, t);
     hits.push(...sh);
     const damage = own + sh.reduce((s, h) => s + h.value, 0);
@@ -381,8 +418,11 @@ export function simulate(rotation: Pick<Rotation, 'steps' | 'freezeLiberation' |
     for (const { rule, owner, effect } of m.values()) {
       const key = `${owner}|${short(effect)}`;
       const lane = lanes.get(key) ?? { key, owner, label: short(effect), rule, intervals: [] };
-      for (const ev of events) {
-        if (ev.char !== owner || !rule.on.includes(ev.event)) continue;
+      // while the target has a status: the moves it counted for
+      const onTarget = rule.whileOn || rule.stacksOf || rule.stack;
+      if (onTarget) for (const m of moves) if (m.char === char && m.buffs.some((x) => x === lane.label || x.startsWith(`${lane.label} ×`))) lane.intervals.push([m.t, m.t + m.seconds]);
+      for (const ev of onTarget ? [] : events) {
+        if ((!rule.anyone && ev.char !== owner) || !rule.on.includes(ev.event)) continue;
         if (rule.incomingOnly && ev.incoming !== char) continue;
         if (rule.needs && (ev.tags?.[rule.needs.tag] ?? 0) < rule.needs.min) continue;
         const end = Math.min(ev.t + rule.seconds, rule.incomingOnly && ev.leftAt !== undefined ? ev.leftAt : Infinity, Math.max(t, ev.t));

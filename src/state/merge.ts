@@ -1,6 +1,6 @@
 import type { Snapshot } from './snapshot';
 
-export type MergeKind = 'build' | 'saved' | 'team' | 'rotation';
+export type MergeKind = 'build' | 'saved' | 'team' | 'rotation' | 'echo';
 export type Side = 'local' | 'cloud';
 /** One thing that exists in this browser and in the cloud with different contents. */
 export interface Conflict { key: string; kind: MergeKind; local: unknown; cloud: unknown }
@@ -16,8 +16,8 @@ export function stableJson(v: unknown): string {
 }
 const same = (a: unknown, b: unknown) => stableJson(a) === stableJson(b);
 
-type Lists = Pick<Snapshot, 'saved' | 'teams' | 'rotations'>;
-const LISTS: [keyof Lists, MergeKind][] = [['saved', 'saved'], ['teams', 'team'], ['rotations', 'rotation']];
+type Lists = Pick<Snapshot, 'saved' | 'teams' | 'rotations' | 'bank'>;
+const LISTS: [keyof Lists, MergeKind][] = [['saved', 'saved'], ['teams', 'team'], ['rotations', 'rotation'], ['bank', 'echo']];
 
 /** Everything that differs between the two: per Resonator build, per saved build, team and rotation (by id). */
 export function conflictsOf(local: Snapshot, cloud: Snapshot): Conflict[] {

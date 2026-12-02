@@ -15,9 +15,14 @@ import { STATUS_ROWS } from '../resonators';
  * - Electro Flare: a hit every 5s at its stacks, losing half the stacks per hit. Stacks inflicted at the limit become
  *   Electro Rage, which raises the next hit (estimate: adds the multiplier of the Rage stacks).
  * - Fusion Burst: explodes when it reaches its limit (multiplier at the limit), clearing the stacks.
- * - Havoc Bane: no damage (−2% DEF per stack, not applied to hits yet).
- * The limit: default, +3 inside Suisui's Ceaseless Landscape (30s after her Liberation).
- * shortcut: other limit raises (Chisa's Outro, Cartethyia S2) aren't tracked here; add them when those kits are timed.
+ * - Havoc Bane: no damage; DEF −2% per stack (Chisa's buff, its level = the stacks on the target in a rotation).
+ * The limit: default, +3 while a raise is on (raises don't stack; game text):
+ * - Chisa's Outro (Resonant Thread of Closure, 20s): any hit raises every Negative Status for 15s.
+ * - Suisui's Ceaseless Landscape (30s after her Liberation): inflicting a status or dealing its DMG raises that status
+ *   for 15s (not Havoc Bane).
+ * - Cartethyia S2: casting A Knight's Heartfelt Prayers raises Aero Erosion.
+ *   shortcut: the text gives no duration, so it lasts the rest of the rotation; upgrade if a recording shows one.
+ * shortcut: Electro Rage's own limit raise isn't tracked (Rage has no limit here).
  *
  * Hiyuki's Snow Rust (one per Resonator that inflicts Glacio Chafe, +1 at S3, max 3) and her 2+ Snow Rust extra Glacio
  * Bite (fixed 102%, +488% at S3, while she's on the field; anyone's Glacio Chafe at S6), Lucilla's Film Roll, and the
@@ -48,12 +53,21 @@ interface OnTarget { stacks: number; until: number; next: number; by: number; ra
 
 export const SNOW_RUST_BITE = 'Glacio Bite (Snow Rust)';
 
+/** What can be on the target: the Negative Statuses, and marks kits put there (Chisa's Unseen Snare). */
+export type Mark = NegativeStatus | 'Unseen Snare';
+/** Statuses / marks a kit puts on the target from its own rules here, not from a skill line's `inflicts`. */
+export const KIT_INFLICTS: Record<string, Mark[]> = { Chisa: ['Unseen Snare', 'Havoc Bane'] };
+
 export function statusTracker(team: number[], builds: Record<number, Build | undefined>, data: GameData) {
   const S = data.negativeStatus.statuses;
   const name = (id: number) => data.characters.find((c) => c.id === id)?.name ?? '';
   const hiyuki = team.find((id) => name(id) === 'Hiyuki');
   const lucilla = team.find((id) => name(id) === 'Lucilla');
   const suisui = team.find((id) => name(id) === 'Suisui');
+  const chisa = team.find((id) => name(id) === 'Chisa');
+  const cSeq = (chisa !== undefined ? builds[chisa]?.sequence : 0) ?? 0;
+  let snareUntil = -Infinity;
+  let lastBane = -Infinity;
   const hSeq = (hiyuki !== undefined ? builds[hiyuki]?.sequence : 0) ?? 0;
   const lb = lucilla !== undefined ? builds[lucilla] : undefined;
   const lucillaChafeMode = !!lb && modeChoice('c.luc.mode', lb.conditions) === 0;
@@ -69,7 +83,13 @@ export function statusTracker(team: number[], builds: Record<number, Build | und
     for (let i = events.length - 1; i >= 0; i--) if (events[i].char === char && events[i].event === ev && events[i].t <= t) return events[i].t;
     return -Infinity;
   };
-  const limitOf = (s: NegativeStatus, t: number) => S[s].maxStacks + (t - last(suisui, 'liberation', t) < 30 ? 3 : 0);
+  const carte = team.find((id) => name(id) === 'Cartethyia');
+  const carteSeq = (carte !== undefined ? builds[carte]?.sequence : 0) ?? 0;
+  /** until when each status's limit is raised (Glacio Bite counts as Glacio Chafe) */
+  const raised = new Map<NegativeStatus, number>();
+  const key = (s: NegativeStatus): NegativeStatus => (s === 'Glacio Bite' ? 'Glacio Chafe' : s);
+  const raise = (s: NegativeStatus, until: number) => raised.set(key(s), Math.max(raised.get(key(s)) ?? -Infinity, until));
+  const limitOf = (s: NegativeStatus, t: number) => S[s].maxStacks + (t <= (raised.get(key(s)) ?? -Infinity) ? 3 : 0);
   const pctAt = (s: NegativeStatus, n: number) => S[s].dmg[Math.max(0, Math.min(n, S[s].dmg.length) - 1)] ?? 0;
   // Glacio Chafe / Bite Amplify from Snow Rust, Hiyuki S6 and Lucilla (Glacio Chafe mode) Outro / S2
   const glacioAmp = (t: number) => {
@@ -128,7 +148,16 @@ export function statusTracker(team: number[], builds: Record<number, Build | und
     return out;
   };
 
-  const step = (ctx: Ctx): { hits: StatusHit[]; info?: ChafeInfo } => {
+  /** Stacks of a status on the target at time t (as of the last step). Glacio Chafe also counts as Glacio Bite. */
+  const stacks = (s: Mark, t: number): number => {
+    if (s === 'Unseen Snare') return t <= snareUntil ? 1 : 0;
+    const x = on.get(s);
+    return (x && t <= x.until ? x.stacks : 0) || (s === 'Glacio Chafe' ? stacks('Glacio Bite', t) : 0);
+  };
+  const has = (s: Mark, t: number) => stacks(s, t) > 0;
+
+  /** `applied`: each status inflicted and by whom (Glacio Bite also as Glacio Chafe), for buffs it triggers */
+  const step = (ctx: Ctx): { hits: StatusHit[]; info?: ChafeInfo; applied: { s: Mark; by: number }[] } => {
     events = ctx.events;
     const { move, char, t } = ctx;
     const hits = advance(t);
@@ -149,12 +178,29 @@ export function statusTracker(team: number[], builds: Record<number, Build | und
     if (char === lucilla && lucillaChafeMode && move.tags?.filmRoll) film = { left: move.tags.filmRoll, until: t + 30 };
     const chafeApps = () => apps.filter((a) => a.s === glacio);
     if (char !== lucilla && lucilla !== undefined && chafeApps().length && film.left > 0 && t <= film.until) { apps.push({ s: glacio, n: 2, by: lucilla }); film.left -= 1; }
+    // Chisa (Forte, game text): Unseen Snare for 30s (on when she locks on, so her first hit; her Resonance Skill hits
+    // refresh it); a target with Unseen Snare taking direct damage from any Resonator gets 1 Havoc Bane from her,
+    // once every 2s (1s at S4)
+    const marks: { s: Mark; by: number }[] = [];
+    if (chisa !== undefined && move.rows.length) {
+      if (char === chisa && (t > snareUntil || move.events.includes('skill'))) { snareUntil = t + 30; marks.push({ s: 'Unseen Snare', by: chisa }); }
+      if (t <= snareUntil && t - lastBane >= (cSeq >= 4 ? 1 : 2)) { lastBane = t; apps.push({ s: 'Havoc Bane', n: 1, by: chisa }); }
+    }
+
+    // limit raises that land with this move's hits (before its inflictions)
+    if (move.rows.length && chisa !== undefined && t - last(chisa, 'outro', t) < 20) for (const s of Object.keys(S) as NegativeStatus[]) raise(s, t + 15);
+    if (char === carte && carteSeq >= 2 && move.events.includes('liberation') && move.named === "A Knight's Heartfelt Prayers") raise('Aero Erosion', Infinity);
 
     const inflicted = chafeApps().reduce((a, x) => a + x.n, 0);
     if (inflicted && hiyuki !== undefined) rusted.add(char);
     for (const a of apps) hits.push(...inflict(a.s, a.n, a.by, t));
+    // Ceaseless Landscape: inflicting a status or dealing its DMG raises that status's limit for the next 15s
+    if (suisui !== undefined && t - last(suisui, 'liberation', t) < 30) {
+      for (const s of new Set([...apps.map((a) => a.s), ...hits.map((h) => h.status)])) if (s !== 'Havoc Bane') raise(s, t + 15);
+    }
+    const applied = marks.concat(apps.flatMap(({ s, by }): { s: Mark; by: number }[] => (s === 'Glacio Bite' ? [{ s, by }, { s: 'Glacio Chafe', by }] : [{ s, by }])));
 
-    if (!inflicted && !move.frostbind) return { hits };
+    if (!inflicted && !move.frostbind) return { hits, applied };
     const g = get(glacio);
     const frostbind = !!move.frostbind && hiyuki !== undefined && g.stacks >= 10;
     if (frostbind) { g.stacks -= 10; if (!g.stacks) on.delete(glacio); }
@@ -167,8 +213,8 @@ export function statusTracker(team: number[], builds: Record<number, Build | und
       const pct = 102 + (hSeq >= 3 ? 488 : 0);
       for (let k = 0; k < bites; k++) hits.push({ status: 'Glacio Bite', by: hiyuki, pct, amplify: glacioAmp(t), snowRust: true });
     }
-    return { hits, info: { inflicted, stacks: get(glacio).stacks, limit: limitOf(glacio, t), frostbind, snowRust: sr, bites } };
+    return { hits, applied, info: { inflicted, stacks: get(glacio).stacks, limit: limitOf(glacio, t), frostbind, snowRust: sr, bites } };
   };
 
-  return { step, advance };
+  return { step, advance, has, stacks };
 }

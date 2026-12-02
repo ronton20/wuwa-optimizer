@@ -1,5 +1,6 @@
 import type { DmgType, Element, NegativeStatus, SkillKind, StatKey } from '../data/types';
 import type { Attack } from './enums';
+import type { Trigger } from './rotation/timing';
 
 // ---------------------------------------------------------------- build (what the user sets)
 
@@ -105,6 +106,11 @@ export interface Effect {
     key?: string;
   };
   appliesTo?: HitFilter;
+  /**
+   * A stack buff the rotation counts itself: each `on` event of the owner adds `gain` stacks (default 1), at most once
+   * every `cooldown` s; they last `seconds` after the last gain (`each`: every stack runs out on its own). From the text.
+   */
+  stackOn?: { on: Trigger[]; seconds: number; cooldown?: number; each?: true; gain?: number };
   /**
    * While active, raises the stack limit of another condition (by its key).
    * `by`: adds stacks; `to`: sets a new limit. Raises sharing an `exclusive` group don't stack — the biggest wins.

@@ -9,9 +9,11 @@ import { Skill as HiyukiSkill } from '../resonators/hiyuki/skills';
 import { Resource as HiyukiResource } from '../resonators/hiyuki/resources';
 const FROSTHEART_SKILL = gainOf(HiyukiSkill.FrostblightJadeCleave, HiyukiResource.Frostheart);
 const FROSTHEART_VISION = gainOf(HiyukiSkill.ForeclaimingInwardVision, HiyukiResource.Frostheart);
+import { weaponEffects } from '../effects/weapons';
+import { hasKit } from '../index';
 import { machineFor } from '../rotation/machineFor';
 import { maxEnergyOf, moveResources, simulate, type RotationStep } from '../rotation/sim';
-import { DEFAULT_TIMES, FROZEN_LIBERATION_TIME } from '../rotation/timing';
+import { DEFAULT_TIMES, FROZEN_LIBERATION_TIME, timedRule } from '../rotation/timing';
 import { SNOW_RUST_BITE } from '../rotation/status';
 import type { Build, Teammate } from '../types';
 
@@ -310,6 +312,65 @@ describe('rotation simulation', () => {
     expect(lane.rule).toMatchObject({ on: ['skill'], seconds: 30 });
     expect(r.moves[0].buffs.some((x) => /S4/.test(x))).toBe(false);
     expect(r.moves[1].buffs.some((x) => /S4/.test(x))).toBe(true);
+  });
+
+  it('Negative Status buffs follow the rotation: "Inflicted X" from the infliction, "Target has X" while it is on', () => {
+    // Freeze Frame: 12s after the wielder inflicts Glacio Chafe (Hiyuki's Inward Vision inflicts it)
+    const b = team();
+    b[char(H).id] = { ...b[char(H).id], weapon: { id: data.weapons.find((x) => x.name === 'Freeze Frame')!.id, rank: 1 } };
+    const r = simulate({ steps: press(H, 'basic', 'liberation', 'basic') }, b, data);
+    const lane = r.lanes.find((l) => /Freeze Frame/.test(l.label))!;
+    expect(lane.rule).toMatchObject({ on: ['inflict:Glacio Chafe'], seconds: 12 });
+    expect(r.moves[0].buffs.some((x) => /Freeze Frame/.test(x))).toBe(false);
+    expect(r.moves[2].buffs.some((x) => /Freeze Frame/.test(x))).toBe(true);
+    expect(lane.intervals[0][0]).toBe(r.moves[1].t);
+    // Woodland Aria's Aero RES cut: only once Cartethyia's Aero Erosion is on the target
+    const C = 'Cartethyia';
+    const cb = { ...build(C), weapon: { id: data.weapons.find((x) => x.name === 'Woodland Aria')!.id, rank: 1 } };
+    const rc = simulate({ steps: press(C, 'basic', 'basic', 'basic', 'basic', 'basic') }, { [char(C).id]: cb }, data);
+    const has = rc.moves.map((m) => m.buffs.some((x) => /Target has Aero Erosion/.test(x)));
+    expect(has[0]).toBe(false);
+    expect(has.at(-1)).toBe(true);
+    expect(rc.lanes.find((l) => /Target has Aero Erosion/.test(l.label))!.rule.whileOn).toEqual(['Aero Erosion']);
+    // with nobody to inflict it, it stays a toggle (Thread of Severed Fate's Havoc Bane: no kit inflicts it yet)
+    expect(timedRule({ id: 'x', source: 'Freeze Frame R1', text: '', group: 'weapon', condition: { kind: 'toggle', label: 'Inflicted Glacio Chafe' }, mods: [] } as never, char('Chisa'), data, build('Chisa'))).toBeUndefined();
+  });
+
+  it("Chisa: Unseen Snare from her first hit, then Havoc Bane (once every 2s) on anyone's hits; her DEF buff follows the stacks", () => {
+    const C = 'Chisa';
+    const b = { [char(C).id]: build(C, [H]), [char(H).id]: build(H, [C]) };
+    const r = simulate({ steps: [...press(C, 'basic', 'basic', 'basic', 'basic', 'basic', 'basic', 'basic', 'basic'), ...press(H, 'basic', 'basic', 'basic', 'basic')] }, b, data);
+    const bane = (i: number) => Number(r.moves[i].buffs.find((x) => x.includes('Havoc Bane stacks on the target'))?.match(/×(\d)/)?.[1] ?? 0);
+    const snare = (i: number) => r.moves[i].buffs.some((x) => x.includes('Target has Unseen Snare'));
+    expect(bane(0)).toBe(0);
+    expect(snare(0)).toBe(false);
+    expect(snare(1)).toBe(true);
+    const counts = r.moves.map((_, i) => bane(i));
+    expect(Math.max(...counts)).toBe(3); // Havoc Bane's limit
+    // stacks only go up once every 2s
+    const firstTwo = r.moves.find((_, i) => counts[i] >= 2)!.t;
+    expect(firstTwo).toBeGreaterThanOrEqual(2);
+    // Hiyuki's hits count for the team-wide DEF buff too
+    expect(r.moves.filter((m) => m.char === char(H).id).every((m) => m.buffs.some((x) => /Havoc Bane stacks on the target ×[1-3]/.test(x)))).toBe(true);
+  });
+
+  it('stack buffs count their stacks from the moves (Lustrous Razor: +1 per Resonance Skill, max 3, 12s)', () => {
+    const w = data.weapons.find((x) => x.name === 'Lustrous Razor')!;
+    const user = data.characters.find((c) => c.weaponType === w.type && !hasKit(c.name))!;
+    const b = { ...build(user.name), weapon: { id: w.id, rank: 1 } };
+    const steps = (...bs: string[]) => bs.map((button) => ({ char: user.id, button }));
+    const stacksIn = (r: ReturnType<typeof simulate>) => r.moves.map((m) => Number(m.buffs.find((x) => /Lustrous Razor/.test(x))?.match(/×(\d)/)?.[1] ?? 0));
+    const r = simulate({ steps: steps('skill', 'skill', 'skill', 'skill', 'skill', 'basic') }, { [user.id]: b }, data);
+    expect(stacksIn(r)).toEqual([0, 1, 2, 3, 3, 3]);
+    // 12s with no Resonance Skill: the stacks are gone
+    const late = simulate({ steps: [{ char: user.id, button: 'skill' }, { char: user.id, button: 'basic', seconds: 13 }, { char: user.id, button: 'basic' }] }, { [user.id]: b }, data);
+    expect(stacksIn(late)).toEqual([0, 1, 0]);
+  });
+
+  it('a weapon with two buffs of different durations is two buffs (Freeze Frame: Glacio DMG 12s, team ATK 30s)', () => {
+    const w = data.weapons.find((x) => x.name === 'Freeze Frame')!;
+    const fx = weaponEffects(w, 1).filter((e) => e.condition);
+    expect(fx.map((e) => timedRule(e, char(H), data, build(H))?.seconds)).toEqual([12, 30]);
   });
 
   it('every move lists the other buffs that counted (weapon, sets, teammates…)', () => {

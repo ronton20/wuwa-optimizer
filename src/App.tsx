@@ -70,7 +70,7 @@ export default function App() {
     <>
       <StarField />
       <MergeDialog />
-      <div className={`mx-auto flex min-h-screen flex-col px-4 py-6 sm:px-6 ${wide ? 'max-w-[1800px]' : 'max-w-6xl py-10'}`}>
+      <div className={`mx-auto flex min-h-screen flex-col px-4 sm:px-6 ${activeId ? 'py-4 lg:h-dvh lg:min-h-0' : 'py-6'} ${wide ? 'max-w-[112.5rem]' : 'max-w-6xl py-10'}`}>
         {/* the character and rotation screens show it at the end of their own header */}
         {!wide && <div className="mb-3 flex justify-end"><AccountMenu /></div>}
         {!wide && (
@@ -87,16 +87,16 @@ export default function App() {
           </header>
         )}
 
-        <main className="flex-1">
+        <main className={`flex-1 ${activeId ? 'lg:min-h-0' : ''}`}>
           <AnimatePresence mode="wait">
-            <motion.div key={activeId ?? (openTeam ? `t-${openTeam}` : 'select')} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+            <motion.div className={activeId ? 'lg:h-full' : undefined} key={activeId ?? (openTeam ? `t-${openTeam}` : 'select')} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
               {activeId ? <BuildScreen characterId={activeId} /> : openTeam ? <RotationScreen teamId={openTeam} /> : <CharacterSelect />}
             </motion.div>
           </AnimatePresence>
         </main>
 
-        <footer className={`mt-12 space-y-2 text-center text-xs text-muted ${activeId ? 'mb-20 lg:mb-0' : ''}`}>
-          <div className="ornament-rule mx-auto mb-4 max-w-sm" />
+        <footer className={`text-center text-xs text-muted ${activeId ? 'mb-20 mt-3 space-y-0.5 lg:mb-0' : 'mt-12 space-y-2'}`}>
+          <div className={`ornament-rule mx-auto max-w-sm ${activeId ? 'mb-2' : 'mb-4'}`} />
           <p className="tabular">{t.dataVersion(data.meta.gameVersion, data.meta.builtAt)}</p>
           <p>{t.disclaimer}</p>
           <p className="space-x-3">

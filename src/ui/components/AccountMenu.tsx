@@ -75,7 +75,7 @@ export function AccountMenu() {
       </button>
       {armed && (
           <div aria-hidden={!open}
-            className={`absolute right-0 top-11 z-50 w-[min(92vw,260px)] rounded-xl border border-white/15 bg-night-900/95 p-2 shadow-2xl backdrop-blur-md transition-[opacity,transform,visibility] duration-150 ${open ? 'visible translate-y-0 opacity-100' : 'pointer-events-none invisible -translate-y-1.5 opacity-0'}`}>
+            className={`absolute right-0 top-11 z-50 w-[min(92vw,16.25rem)] rounded-xl border border-white/15 bg-night-900/95 p-2 shadow-2xl backdrop-blur-md transition-[opacity,transform,visibility] duration-150 ${open ? 'visible translate-y-0 opacity-100' : 'pointer-events-none invisible -translate-y-1.5 opacity-0'}`}>
             {cloud && (user ? (
               <>
                 <p className="truncate px-3 pt-1 pb-2 text-xs text-muted">{user.email ?? user.name}</p>

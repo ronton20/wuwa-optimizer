@@ -342,6 +342,10 @@ for (const row of abnormal) {
   levelBase[row.Level] = cols[0];
 }
 
+// ---------- stat icons (the game's attribute icons, by stat) ----------
+const statIcons = Object.fromEntries(load<any[]>('BinData/property/propertyindex.json')
+  .filter((p) => PROP[p.Id] && p.Icon).map((p) => [PROP[p.Id], asset(p.Icon)])) as Partial<Record<StatKey, string>>;
+
 // ---------- write ----------
 const commitMsg = (() => { try { return execFileSync('git', ['log', '-1', '--format=%s'], { cwd: DIR }).toString().trim(); } catch { return ''; } })();
 const gameVersion = commitMsg.match(/GameVer ([\d.]+)/)?.[1] ?? 'unknown';
@@ -349,6 +353,7 @@ const data: GameData = {
   meta: { gameVersion, dataCommit: commitMsg, builtAt: new Date().toISOString().slice(0, 10), source: 'github.com/Arikatsu/WutheringWaves_Data' },
   characters, weapons, echoes, sonatas, echoStats,
   negativeStatus: { levelBase, statuses },
+  statIcons,
 };
 const file = `wuwa-${gameVersion}.json`;
 writeFileSync(join(OUT, file), JSON.stringify(data));

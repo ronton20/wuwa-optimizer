@@ -41,13 +41,13 @@ export function BuildsMenu({ characterId }: { characterId: number }) {
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open}
         className={`flex h-9 items-center gap-2 rounded-full border px-3 text-sm transition ${open ? 'border-[var(--accent)]' : 'border-white/15 hover:border-gold'}`}>
         {ui.builds}
-        {saved.length > 0 && <span className="rounded-full bg-white/10 px-1.5 text-[11px] tabular">{saved.length}</span>}
+        {saved.length > 0 && <span className="rounded-full bg-white/10 px-1.5 text-[0.6875rem] tabular">{saved.length}</span>}
       </button>
       <AnimatePresence>
         {open && (
           <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.15 }}
-            className="absolute right-0 top-11 z-50 w-[min(92vw,380px)] rounded-xl border border-white/15 bg-night-900/95 p-3 shadow-2xl backdrop-blur-md">
-            <div className="mb-1 text-[11px] uppercase tracking-widest text-muted">{ui.saveAs}</div>
+            className="absolute right-0 top-11 z-50 w-[min(92vw,23.75rem)] rounded-xl border border-white/15 bg-night-900/95 p-3 shadow-2xl backdrop-blur-md">
+            <div className="mb-1 text-[0.6875rem] uppercase tracking-widest text-muted">{ui.saveAs}</div>
             <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); save(); }}>
               <input value={name} onChange={(e) => setName(e.target.value)} placeholder={ui.savePlaceholder} maxLength={40}
                 className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/30 px-3 py-1.5 text-sm outline-none focus:border-[var(--accent)]" />
@@ -57,7 +57,7 @@ export function BuildsMenu({ characterId }: { characterId: number }) {
             <div className="my-3 h-px bg-white/10" />
             {saved.length === 0 ? <p className="text-xs text-muted">{ui.noSaved}</p> : (
               <>
-                {dps && <p className="mb-2 text-[11px] text-muted">{ui.savedDpsHint(Math.round(dps.live).toLocaleString())}</p>}
+                {dps && <p className="mb-2 text-[0.6875rem] text-muted">{ui.savedDpsHint(Math.round(dps.live).toLocaleString())}</p>}
                 <ul className="max-h-[50vh] space-y-2 overflow-y-auto pr-1 scroll-thin">
                   {saved.map((s) => {
                     return (
@@ -72,7 +72,7 @@ export function BuildsMenu({ characterId }: { characterId: number }) {
                               {s.name}
                             </button>
                           )}
-                          <span className="shrink-0 text-[10px] text-muted">S{s.build.sequence} · {new Date(s.savedAt).toLocaleDateString()}</span>
+                          <span className="shrink-0 text-[0.625rem] text-muted">S{s.build.sequence} · {new Date(s.savedAt).toLocaleDateString()}</span>
                         </div>
                         {dps && <SavedDps dps={dps.of[s.id]} live={dps.live} />}
                         <div className="flex flex-wrap gap-1.5">
@@ -99,8 +99,8 @@ function SavedDps({ dps, live }: { dps: number; live: number }) {
   return (
     <div className="mb-1.5 flex items-baseline gap-2 text-xs">
       <span className="tabular text-gold-soft">{Math.round(dps).toLocaleString()}</span>
-      <span className="text-[10px] text-muted">{ui.dps}</span>
-      <span className={`tabular text-[11px] ${Math.abs(d) < 0.05 ? 'text-muted' : d > 0 ? 'text-aero' : 'text-[#ff6b8b]'}`}>
+      <span className="text-[0.625rem] text-muted">{ui.dps}</span>
+      <span className={`tabular text-[0.6875rem] ${Math.abs(d) < 0.05 ? 'text-muted' : d > 0 ? 'text-aero' : 'text-[#ff6b8b]'}`}>
         {Math.abs(d) < 0.05 ? '±0%' : `${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}%`}
       </span>
     </div>
@@ -134,7 +134,7 @@ export function ShareButton({ characterId }: { characterId: number }) {
       <AnimatePresence>
         {msg && (
           <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="status"
-            className="absolute right-0 top-11 z-50 w-[min(92vw,340px)] rounded-xl border border-white/15 bg-night-900/95 p-3 text-xs shadow-2xl backdrop-blur-md">
+            className="absolute right-0 top-11 z-50 w-[min(92vw,21.25rem)] rounded-xl border border-white/15 bg-night-900/95 p-3 text-xs shadow-2xl backdrop-blur-md">
             {msg.text}
             {msg.link && (
               <>

@@ -1,3 +1,4 @@
+import { STATUS_NAMES } from '../enums';
 import type { Weapon } from '../../data/types';
 import type { Effect } from '../types';
 import { Attack } from '../enums';
@@ -13,7 +14,7 @@ const tog = (label: string, def = true, key?: string): Effect['condition'] => ({
 const stk = (label: string, max: number, def: number | 'max' = 'max', key?: string): Effect['condition'] => ({ kind: 'stacks', label, max, default: def, key });
 
 // shared 4★ passives
-const rhetoric = (id: string) => (v: V): Def[] => [{ id, text: 'Hitting targets with a Negative Status: ATK per stack', condition: stk('Rhetoric stacks', v(3)), mods: [{ key: 'atkPct', value: v(0) }] }];
+const rhetoric = (id: string) => (v: V): Def[] => [{ id, text: 'Hitting targets with a Negative Status: ATK per stack', condition: stk('Rhetoric stacks', v(3)), mods: [{ key: 'atkPct', value: v(0) }], stackOn: { on: ['hit:any'], seconds: v(1), cooldown: v(2) } }];
 const gaze = (id: string) => (v: V): Def[] => [{ id, text: 'After Resonance Skill: ATK', condition: tog('After Resonance Skill'), mods: [{ key: 'atkPct', value: v(1) }] }];
 const tideLib = (id: string) => (v: V): Def[] => [{ id, text: 'After Resonance Liberation: ATK and Resonance Liberation DMG', condition: tog('After Resonance Liberation'), mods: [{ key: 'atkPct', value: v(0) }, { key: 'dmgLib', value: v(1) }] }];
 const ceaseless: (v: V) => Def[] = () => []; // Concerto Energy only
@@ -29,10 +30,10 @@ const PASSIVES: Record<string, (v: V) => Def[]> = {
     { id: 'w.ages.skill', text: 'After Resonance Skill: Resonance Skill DMG', condition: tog('Ethereal Endowment (after Skill)'), mods: [{ key: 'dmgSkill', value: v(3) }] },
   ],
   Kumokiri: (v) => [
-    { id: 'w.kumokiri.lib', text: 'Intro Skill / Negative Status: Resonance Liberation DMG Bonus per stack', condition: stk('Kumokiri stacks', v(2)), mods: [{ key: 'dmgLib', value: v(1) }] },
+    { id: 'w.kumokiri.lib', text: 'Intro Skill / Negative Status: Resonance Liberation DMG Bonus per stack', condition: stk('Kumokiri stacks', v(2)), mods: [{ key: 'dmgLib', value: v(1) }], stackOn: { on: ['intro', ...STATUS_NAMES.map((s) => `inflict:${s}` as const)], seconds: v(3) } },
     { id: 'w.kumokiri.team', text: 'At max stacks + team inflicts Negative Status: All-Attribute DMG Bonus', condition: tog('Max stacks + Negative Status'), mods: [{ key: 'dmgAll', value: v(4) }] },
   ],
-  'Lustrous Razor': (v) => [{ id: 'w.lustrous', text: 'Each Resonance Skill: Resonance Liberation DMG', condition: stk('Lustrous Razor stacks', v(2)), mods: [{ key: 'dmgLib', value: v(1) }] }],
+  'Lustrous Razor': (v) => [{ id: 'w.lustrous', text: 'Each Resonance Skill: Resonance Liberation DMG', condition: stk('Lustrous Razor stacks', v(2)), mods: [{ key: 'dmgLib', value: v(1) }], stackOn: { on: ['skill'], seconds: v(3) } }],
   'Radiance Cleaver': (v) => [{ id: 'w.radiance', text: 'Hitting Tune Strain - Interfered targets: Resonance Liberation DMG', condition: tog('Target has Tune Strain - Interfered'), mods: [{ key: 'dmgLib', value: v(1) }] }],
   'Starfield Calibrator': (v) => [{ id: 'w.starfield.self', text: 'Wielder heals: team Crit. DMG', condition: tog('Healed the team'), mods: [{ key: 'critDmg', value: v(4) }] }],
   'Thousandfold Deliverance': (v) => [
@@ -44,13 +45,13 @@ const PASSIVES: Record<string, (v: V) => Def[]> = {
     { id: 'w.thunderflare.heavy', text: 'After Intro / Resonance Skill: Heavy Attack DMG', condition: tog('After Intro or Resonance Skill'), mods: [{ key: 'dmgHeavy', value: v(1) }] },
     { id: 'w.thunderflare.def', text: 'Each Shield gained: Heavy Attack ignores DEF', condition: stk('Shield stacks', v(5), 0), mods: [{ key: 'defIgnore', value: v(3) }], appliesTo: { dmgTypes: ['Heavy'] } },
   ],
-  'Verdant Summit': (v) => [{ id: 'w.verdant', text: 'Each Intro / Liberation: Heavy Attack DMG', condition: stk('Verdant Summit stacks', v(2)), mods: [{ key: 'dmgHeavy', value: v(1) }] }],
+  'Verdant Summit': (v) => [{ id: 'w.verdant', text: 'Each Intro / Liberation: Heavy Attack DMG', condition: stk('Verdant Summit stacks', v(2)), mods: [{ key: 'dmgHeavy', value: v(1) }], stackOn: { on: ['intro', 'liberation'], seconds: v(3) } }],
   'Wildfire Mark': (v) => [
     { id: 'w.wildfire.lib', text: 'After Intro / Liberation: Resonance Liberation DMG', condition: tog('After Intro or Liberation'), mods: [{ key: 'dmgLib', value: v(1) }] },
     { id: 'w.wildfire.team', text: 'Heavy Attack extends it: team Fusion DMG', condition: tog('Extended with a Heavy Attack'), mods: [{ key: 'dmgFusion', value: v(5) }] },
   ],
   'Aureate Zenith': (v) => [{ id: 'w.aureate', text: 'After Resonance Liberation: ATK and Heavy Attack DMG', condition: tog('After Resonance Liberation'), mods: [{ key: 'atkPct', value: v(0) }, { key: 'dmgHeavy', value: v(1) }] }],
-  Autumntrace: (v) => [{ id: 'w.autumn', text: 'Basic / Heavy Attack hits: ATK per stack', condition: stk('Autumntrace stacks', v(1)), mods: [{ key: 'atkPct', value: v(0) }] }],
+  Autumntrace: (v) => [{ id: 'w.autumn', text: 'Basic / Heavy Attack hits: ATK per stack', condition: stk('Autumntrace stacks', v(1)), mods: [{ key: 'atkPct', value: v(0) }], stackOn: { on: ['basic', 'heavy'], seconds: v(2), cooldown: v(4) } }],
   'Broadblade#41': (v) => [{ id: 'w.bb41', text: 'HP above 80%: ATK', condition: tog('HP above 80%'), mods: [{ key: 'atkPct', value: v(1) }] }],
   'Dauntless Evernight': (v) => [{ id: 'w.dauntless', text: 'After Intro Skill: ATK and DEF', condition: tog('After Intro Skill'), mods: [{ key: 'atkPct', value: v(0) }, { key: 'defPct', value: v(1) }] }],
   Discord: ceaseless,
@@ -104,10 +105,11 @@ const PASSIVES: Record<string, (v: V) => Def[]> = {
   'Phasic Homogenizer': (v) => [{ id: 'w.phasic', text: 'After a team Tune Break: All-Attribute DMG', condition: tog('Team cast a Tune Break'), mods: [{ key: 'dmgAll', value: v(1) }] }],
   'Skull Thrasher': (v) => [
     { id: 'w.skull.intro', text: 'After Intro Skill: Basic Attack DMG', condition: tog('After Intro Skill'), mods: [{ key: 'dmgBasic', value: v(1) }] },
-    { id: 'w.skull.hack', text: 'Inflicting Hack - Shifting: Basic Attack DMG and team ATK', condition: tog('Inflicted Hack - Shifting'), mods: [{ key: 'dmgBasic', value: v(3) }, { key: 'atkPct', value: v(5) }] },
+    { id: 'w.skull.hack', text: `Inflicting Hack - Shifting: Basic Attack DMG for ${v(4)}s`, condition: tog('Inflicted Hack - Shifting'), mods: [{ key: 'dmgBasic', value: v(3) }] },
+    { id: 'w.skull.hack.atk', text: `Inflicting Hack - Shifting: team ATK for ${v(6)}s`, condition: tog('Inflicted Hack - Shifting'), mods: [{ key: 'atkPct', value: v(5) }] },
   ],
   'Spectral Trigger': (v) => [
-    { id: 'w.spectral.spectro', text: 'Each Resonance Skill: Spectro DMG', condition: stk('Spectral Trigger stacks', v(3)), mods: [{ key: 'dmgSpectro', value: v(1) }] },
+    { id: 'w.spectral.spectro', text: 'Each Resonance Skill: Spectro DMG', condition: stk('Spectral Trigger stacks', v(3)), mods: [{ key: 'dmgSpectro', value: v(1) }], stackOn: { on: ['skill'], seconds: v(2) } },
     { id: 'w.spectral.hack', text: 'Inflicting Hack - Shifting: Heavy Attack DMG Amplified and ignores DEF', condition: tog('Inflicted Hack - Shifting'), mods: [{ key: 'amplify', value: v(4) }, { key: 'defIgnore', value: v(6) }], appliesTo: { dmgTypes: ['Heavy'] } },
   ],
   'Spectrum Blaster': (v) => [
@@ -125,8 +127,8 @@ const PASSIVES: Record<string, (v: V) => Def[]> = {
   'Pistols#26': (v) => [{ id: 'w.p26', text: 'Not taking damage: ATK per stack', condition: stk('Pistols#26 stacks', v(2)), mods: [{ key: 'atkPct', value: v(0) }] }],
   'Relativistic Jet': gaze('w.jet'),
   'Romance in Farewell': rhetoric('w.romance'),
-  'Solar Flame': (v) => [{ id: 'w.solar', text: 'Basic / Heavy Attack hits: ATK and Heavy Attack DMG per stack', condition: stk('Solar Flame stacks', v(3)), mods: [{ key: 'atkPct', value: v(0) }, { key: 'dmgHeavy', value: v(1) }] }],
-  Thunderbolt: (v) => [{ id: 'w.thunderbolt', text: 'Basic / Heavy Attack hits: Resonance Skill DMG per stack', condition: stk('Thunderbolt stacks', v(1)), mods: [{ key: 'dmgSkill', value: v(0) }] }],
+  'Solar Flame': (v) => [{ id: 'w.solar', text: 'Basic / Heavy Attack hits: ATK and Heavy Attack DMG per stack', condition: stk('Solar Flame stacks', v(3)), mods: [{ key: 'atkPct', value: v(0) }, { key: 'dmgHeavy', value: v(1) }], stackOn: { on: ['basic', 'heavy'], seconds: v(2), cooldown: v(5) } }],
+  Thunderbolt: (v) => [{ id: 'w.thunderbolt', text: 'Basic / Heavy Attack hits: Resonance Skill DMG per stack', condition: stk('Thunderbolt stacks', v(1)), mods: [{ key: 'dmgSkill', value: v(0) }], stackOn: { on: ['basic', 'heavy'], seconds: v(2), cooldown: v(4) } }],
   'Undying Flame': (v) => [{ id: 'w.undying', text: 'After Intro Skill: Resonance Skill DMG', condition: tog('After Intro Skill'), mods: [{ key: 'dmgSkill', value: v(0) }] }],
 
   // ---------------------------------------------------------------- Rectifier
@@ -134,21 +136,25 @@ const PASSIVES: Record<string, (v: V) => Def[]> = {
     condition: tog('Inflicted Electro Flare or triggered Unison Response'), mods: [{ key: 'amplify', value: v(1) }, { key: 'resShred', value: v(2) }], appliesTo: { dmgTypes: ['Skill'] } },
   { id: 'w.jadehaven.flare', text: 'Wielder on the field: Electro Flare DMG taken Amplified', condition: tog('Wielder is the active Resonator'), mods: [{ key: 'amplify', value: v(3) }], appliesTo: { statuses: ['Electro Flare'] } }],
   'Boson Astrolabe': (v) => [{ id: 'w.boson', text: 'After a team Tune Break: ATK and Basic Attack DMG', condition: tog('Team cast a Tune Break'), mods: [{ key: 'atkPct', value: v(1) }, { key: 'dmgBasic', value: v(2) }] }],
-  'Cosmic Ripples': (v) => [{ id: 'w.cosmic', text: 'Basic Attack hits: Basic Attack DMG per stack', condition: stk('Cosmic Ripples stacks', v(2)), mods: [{ key: 'dmgBasic', value: v(1) }] }],
+  'Cosmic Ripples': (v) => [{ id: 'w.cosmic', text: 'Basic Attack hits: Basic Attack DMG per stack', condition: stk('Cosmic Ripples stacks', v(2)), mods: [{ key: 'dmgBasic', value: v(1) }], stackOn: { on: ['basic'], seconds: v(3), cooldown: v(5) } }],
   "Firstlight's Herald": (v) => [{ id: 'w.firstlight.self', text: 'Snow Taint + Ripples: team ATK', condition: tog('Snow Taint + Ripples'), mods: [{ key: 'atkPct', value: v(6) }] }],
   'Forged Dwarf Star': (v) => [
     { id: 'w.dwarf.lib', text: 'After Fusion Burst / Tune Strain - Shifting: Resonance Liberation DMG', condition: tog('Inflicted Fusion Burst or Tune Strain - Shifting'), mods: [{ key: 'dmgLib', value: v(1) }] },
     { id: 'w.dwarf.atk', text: 'While it lasts, team inflicts them: team ATK', condition: tog('Inflicted Fusion Burst or Tune Strain - Shifting', true, 'w.dwarf.lib'), mods: [{ key: 'atkPct', value: v(3) }] },
   ],
-  'Freeze Frame': (v) => [{ id: 'w.freeze', text: 'After Glacio Chafe: Glacio DMG and team ATK', condition: tog('Inflicted Glacio Chafe'), mods: [{ key: 'dmgGlacio', value: v(1) }, { key: 'atkPct', value: v(3) }] }],
+  // two buffs from one trigger, each with its own duration
+  'Freeze Frame': (v) => [
+    { id: 'w.freeze', text: `After inflicting Glacio Chafe: Glacio DMG for ${v(2)}s`, condition: tog('Inflicted Glacio Chafe'), mods: [{ key: 'dmgGlacio', value: v(1) }] },
+    { id: 'w.freeze.atk', text: `After inflicting Glacio Chafe: team ATK for ${v(4)}s`, condition: tog('Inflicted Glacio Chafe'), mods: [{ key: 'atkPct', value: v(3) }] },
+  ],
   'Lethean Elegy': (v) => [{ id: 'w.lethean', text: 'After Echo Skill DMG: Resonance Skill DMG, Echo Skill DMG Amplified, ignore DEF', condition: tog('After Echo Skill DMG'),
     mods: [{ key: 'dmgSkill', value: v(2) }, { key: 'defIgnore', value: v(4) }] },
   { id: 'w.lethean.amp', text: 'After Echo Skill DMG: Echo Skill DMG Amplified', condition: tog('After Echo Skill DMG', true, 'w.lethean'), mods: [{ key: 'amplify', value: v(3) }], appliesTo: { dmgTypes: ['Echo'] } }],
-  'Luminous Hymn': (v) => [{ id: 'w.hymn', text: 'Hitting Spectro Frazzle targets: Basic and Heavy Attack DMG per stack', condition: stk('Luminous Hymn stacks', v(3)), mods: [{ key: 'dmgBasic', value: v(1) }, { key: 'dmgHeavy', value: v(2) }] }],
-  'Rime-Draped Sprouts': (v) => [{ id: 'w.rime', text: 'Each Resonance Skill on field: Basic Attack DMG per stack', condition: stk('Rime-Draped Sprouts stacks', v(2)), mods: [{ key: 'dmgBasic', value: v(1) }] }],
+  'Luminous Hymn': (v) => [{ id: 'w.hymn', text: 'Hitting Spectro Frazzle targets: Basic and Heavy Attack DMG per stack', condition: stk('Luminous Hymn stacks', v(3)), mods: [{ key: 'dmgBasic', value: v(1) }, { key: 'dmgHeavy', value: v(2) }], stackOn: { on: ['hit:Spectro Frazzle'], seconds: v(4) } }],
+  'Rime-Draped Sprouts': (v) => [{ id: 'w.rime', text: 'Each Resonance Skill on field: Basic Attack DMG per stack', condition: stk('Rime-Draped Sprouts stacks', v(2)), mods: [{ key: 'dmgBasic', value: v(1) }], stackOn: { on: ['skill'], seconds: v(3) } }],
   'Stellar Symphony': (v) => [{ id: 'w.stellar', text: 'Healing Resonance Skill: team ATK', condition: tog('Cast a healing Resonance Skill'), mods: [{ key: 'atkPct', value: v(4) }] }],
   Stringmaster: (v) => [
-    { id: 'w.string.atk', text: 'Resonance Skill DMG: ATK per stack', condition: stk('Stringmaster stacks', v(2)), mods: [{ key: 'atkPct', value: v(1) }] },
+    { id: 'w.string.atk', text: 'Resonance Skill DMG: ATK per stack', condition: stk('Stringmaster stacks', v(2)), mods: [{ key: 'atkPct', value: v(1) }], stackOn: { on: ['skill'], seconds: v(3) } },
     { id: 'w.string.off', text: 'Off field: ATK', condition: tog('Wielder off the field', false), mods: [{ key: 'atkPct', value: v(4) }] },
   ],
   'Whispers of Sirens': (v) => [
@@ -157,10 +163,10 @@ const PASSIVES: Record<string, (v: V) => Def[]> = {
   ],
   Augment: (v) => [{ id: 'w.augment', text: 'After Resonance Liberation: ATK', condition: tog('After Resonance Liberation'), mods: [{ key: 'atkPct', value: v(0) }] }],
   'Call of the Abyss': (v) => [{ id: 'w.abyss', text: 'After Resonance Liberation: Healing Bonus', condition: tog('After Resonance Liberation'), mods: [{ key: 'healing', value: v(0) }] }],
-  'Comet Flare': (v) => [{ id: 'w.comet', text: 'Basic / Heavy Attack hits: Healing Bonus per stack', condition: stk('Comet Flare stacks', v(1)), mods: [{ key: 'healing', value: v(0) }] }],
+  'Comet Flare': (v) => [{ id: 'w.comet', text: 'Basic / Heavy Attack hits: Healing Bonus per stack', condition: stk('Comet Flare stacks', v(1)), mods: [{ key: 'healing', value: v(0) }], stackOn: { on: ['basic', 'heavy'], seconds: v(2), cooldown: v(4) } }],
   'Fusion Accretion': gaze('w.accretion'),
   'Jinzhou Keeper': (v) => [{ id: 'w.jinzhou', text: 'After Intro Skill: ATK and HP', condition: tog('After Intro Skill'), mods: [{ key: 'atkPct', value: v(0) }, { key: 'hpPct', value: v(1) }] }],
-  "Ocean's Gift": (v) => [{ id: 'w.ocean', text: 'Hitting Spectro Frazzle targets: Spectro DMG per stack', condition: stk("Ocean's Gift stacks", v(3)), mods: [{ key: 'dmgSpectro', value: v(0) }] }],
+  "Ocean's Gift": (v) => [{ id: 'w.ocean', text: 'Hitting Spectro Frazzle targets: Spectro DMG per stack', condition: stk("Ocean's Gift stacks", v(3)), mods: [{ key: 'dmgSpectro', value: v(0) }], stackOn: { on: ['hit:Spectro Frazzle'], seconds: v(2), cooldown: v(1) } }],
   'Radiant Dawn': (v) => [{ id: 'w.dawn', text: 'After Resonance Skill: ATK and Basic Attack DMG', condition: tog('After Resonance Skill'), mods: [{ key: 'atkPct', value: v(0) }, { key: 'dmgBasic', value: v(1) }] }],
   'Rectifier#25': (v) => [{ id: 'w.r25', text: 'Resonance Skill above 60% HP: ATK', condition: tog('HP above 60%'), mods: [{ key: 'atkPct', value: v(5) }] }],
   Variation: ceaseless,
@@ -181,7 +187,7 @@ const PASSIVES: Record<string, (v: V) => Def[]> = {
     { id: 'w.sentence.heavy', text: 'Bamboo Cleaver: Heavy Attack DMG per stack', condition: stk('Bamboo Cleaver stacks', v(4)), mods: [{ key: 'dmgHeavy', value: v(3) }] },
     { id: 'w.sentence.echo', text: 'After Intro Skill: team Echo Skill DMG', condition: tog('After Intro Skill'), mods: [{ key: 'dmgEcho', value: v(7) }] },
   ],
-  'Emerald of Genesis': (v) => [{ id: 'w.genesis', text: 'Each Resonance Skill: ATK', condition: stk('Emerald of Genesis stacks', v(2)), mods: [{ key: 'atkPct', value: v(1) }] }],
+  'Emerald of Genesis': (v) => [{ id: 'w.genesis', text: 'Each Resonance Skill: ATK', condition: stk('Emerald of Genesis stacks', v(2)), mods: [{ key: 'atkPct', value: v(1) }], stackOn: { on: ['skill'], seconds: v(3) } }],
   'Everbright Polestar': (v) => [{ id: 'w.polestar', text: 'After Tune Rupture - Shifting / Fusion Burst: Liberation ignores DEF and Fusion RES',
     condition: tog('Inflicted Tune Rupture - Shifting or Fusion Burst'), mods: [{ key: 'defIgnore', value: v(1) }, { key: 'resShred', value: v(2) }], appliesTo: { dmgTypes: ['Liberation'], element: 'Fusion' } }],
   Frostburn: (v) => [
@@ -195,7 +201,7 @@ const PASSIVES: Record<string, (v: V) => Def[]> = {
   ],
   'Laser Shearer': (v) => [{ id: 'w.laser', text: 'Hitting Tune Strain - Interfered targets: Resonance Skill DMG', condition: tog('Target has Tune Strain - Interfered'), mods: [{ key: 'dmgSkill', value: v(1) }] }],
   'Red Spring': (v) => [
-    { id: 'w.redspring.stack', text: 'Basic Attack DMG: Basic Attack DMG per stack', condition: stk('Red Spring stacks', v(3)), mods: [{ key: 'dmgBasic', value: v(1) }] },
+    { id: 'w.redspring.stack', text: 'Basic Attack DMG: Basic Attack DMG per stack', condition: stk('Red Spring stacks', v(3)), mods: [{ key: 'dmgBasic', value: v(1) }], stackOn: { on: ['basic'], seconds: v(2), cooldown: 1 } }, // "once per second"
     { id: 'w.redspring.concerto', text: 'Concerto Energy consumed: Basic Attack DMG', condition: tog('Consumed Concerto Energy'), mods: [{ key: 'dmgBasic', value: v(4) }] },
   ],
   'Unflickering Valor': (v) => [
@@ -215,7 +221,7 @@ const PASSIVES: Record<string, (v: V) => Def[]> = {
   'Lunar Cutter': (v) => [{ id: 'w.lunar', text: 'Oath: ATK per stack', condition: stk('Oath stacks', v(2)), mods: [{ key: 'atkPct', value: v(1) }] }],
   Overture: ceaseless,
   'Somnoire Anchor': (v) => [
-    { id: 'w.somnoire.atk', text: 'Hiss: ATK per stack', condition: stk('Hiss stacks', v(5)), mods: [{ key: 'atkPct', value: v(3) }] },
+    { id: 'w.somnoire.atk', text: 'Hiss: ATK per stack', condition: stk('Hiss stacks', v(5)), mods: [{ key: 'atkPct', value: v(3) }], stackOn: { on: ['hit'], seconds: v(4), cooldown: v(2), each: true } },
     { id: 'w.somnoire.cr', text: '10 Hiss: Crit. Rate', condition: tog('Hiss at 10 stacks'), mods: [{ key: 'critRate', value: v(7) }] },
   ],
   'Sword#18': (v) => [{ id: 'w.s18', text: 'HP below 40%: Heavy Attack DMG', condition: tog('HP below 40%', false), mods: [{ key: 'dmgHeavy', value: v(1) }] }],

@@ -24,7 +24,7 @@ interface ModeRow { key: string; mode: NonNullable<Effect['mode']>; section: Sec
 export function BuffsTab({ build, onSet, rotation = false }: { build: Build; onSet: (key: string, v: boolean | number) => void; rotation?: boolean }) {
   const c = data.characters.find((x) => x.id === build.characterId)!;
   const ownerOf = (e: Effect) => { const m = e.id.match(/^t(\d)\./); return data.characters.find((x) => x.id === (m ? build.team?.[Number(m[1]) - 1]?.characterId : build.characterId)); };
-  const timed = (e: Effect) => rotation && !!timedRule(e, ownerOf(e), data);
+  const timed = (e: Effect) => rotation && !!timedRule(e, ownerOf(e), data, build);
 
   const effects = collectEffects(build, data);
   const maxes = conditionMaxes(effects, build.conditions);
