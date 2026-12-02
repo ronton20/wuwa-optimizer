@@ -241,9 +241,10 @@ The plan, in order:
    `teamValue` (the team's rotation DPS, a member's gear swapped in, linked teammates follow it); staged search (main
    stats that add nothing are skipped, best 6 weapons × best 6 layouts, 8 finalists); one worker per member; the
    Optimize modal ranks each member's best 3 by team DPS. A build that runs out of Energy on a second pass of
-   the rotation (where the current one doesn't) scores 0. Left: pick from the echo bank;
-   main echo of any cost; builds under 12 cost (e.g. Cartethyia); 4/3/3/1/1 and 4/4/1/1/1 with a 1-piece set plus
-   two 2-piece sets. Echo values ("next roll worth", score) switch to rotation DPS here.
+   the rotation (where the current one doesn't) scores 0. Layouts (2026-12-02): main echo of any cost (slot 0),
+   4-3-3-1-1 / 4-4-1-1-1 / 3-3-3-1-1, sets 5 / 3+2 / 2+2 (main echo a 1-piece), slots split between sets however
+   the echoes allow (`piecesFor`); 2-pieces searched once per bonus (`sameTwoPiece`); other weapons at 5★ R1 /
+   4★ R5 by default. Left: pick from the echo bank; echo values ("next roll worth", score) switch to rotation DPS.
 5. Done (2026-11-29): Google login + cloud save (Supabase, one JSON row per user), tested on PC + mobile. Left: a
    "delete my account" button (privacy.html promises deletion on request; today it's by hand in the Supabase dashboard).
 6. Substat playground: change substats, see team rotation DPS live.

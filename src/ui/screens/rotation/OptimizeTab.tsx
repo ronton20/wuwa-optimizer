@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import data from '../../../data/current';
 import type { StatKey } from '../../../data/types';
-import { applyCandidate, type Candidate, type OptimizeOptions, type OptimizeResult } from '../../../engine/optimizer/optimizer';
+import { applyCandidate, sameTwoPiece, type Candidate, type OptimizeOptions, type OptimizeResult, type SetPick } from '../../../engine/optimizer/optimizer';
 import type { Rotation } from '../../../engine/rotation/sim';
 import type { Build } from '../../../engine/types';
 import { useBuilds } from '../../../state/buildStore';
@@ -23,7 +23,9 @@ type Found = Candidate & { member: number };
 export function OptimizeTab({ members, builds, rotation, dps }: { members: number[]; builds: Record<number, Build>; rotation: Rotation; dps: number }) {
   const update = useBuilds((s) => s.update);
   const [weapons, setWeapons] = useState<OptimizeOptions['weapons']>('all');
-  const [otherRank, setOtherRank] = useState(1);
+  // usual ranks: 5★ weapons pulled once, 4★ ones refined to R5
+  const [rank5, setRank5] = useState(1);
+  const [rank4, setRank4] = useState(5);
   const [sets, setSets] = useState<OptimizeOptions['sets']>('all');
   const [progress, setProgress] = useState<number | null>(null);
   const [result, setResult] = useState<{ best: Found[]; evaluated: number } | null>(null);
@@ -36,7 +38,7 @@ export function OptimizeTab({ members, builds, rotation, dps }: { members: numbe
 
   const run = () => {
     stop();
-    const opts: OptimizeOptions = { weapons, otherRank, sets };
+    const opts: OptimizeOptions = { weapons, rank5, rank4, sets };
     const done = new Map<number, OptimizeResult>();
     const share = new Map<number, number>();
     setProgress(0); setResult(null); setApplied(null); setNow(dps);
@@ -62,15 +64,18 @@ export function OptimizeTab({ members, builds, rotation, dps }: { members: numbe
     <div className="space-y-6">
       <p className="text-sm text-muted">{o.intro(rotation.name)}</p>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Field label={o.weapons}>
           <Segmented options={o.weaponChoices} value={['all', 'five', 'mine'].indexOf(weapons)} onChange={(i) => setWeapons((['all', 'five', 'mine'] as const)[i])} label="optimize-weapons" />
         </Field>
-        <Field label={o.otherRank}>
-          <Segmented options={RANKS} value={otherRank - 1} onChange={(i) => setOtherRank(i + 1)} label="optimize-rank" />
-        </Field>
         <Field label={o.sets}>
           <Segmented options={o.setChoices} value={sets === 'all' ? 0 : 1} onChange={(i) => setSets(i ? 'mine' : 'all')} label="optimize-sets" />
+        </Field>
+        <Field label={o.rank5}>
+          <Segmented options={RANKS} value={rank5 - 1} onChange={(i) => setRank5(i + 1)} label="optimize-rank5" />
+        </Field>
+        <Field label={o.rank4}>
+          <Segmented options={RANKS} value={rank4 - 1} onChange={(i) => setRank4(i + 1)} label="optimize-rank4" />
         </Field>
       </div>
 
@@ -118,7 +123,9 @@ function ResultCard({ rank, c, current, applied, onApply }: { rank: number; c: F
   const echo = data.echoes.find((e) => e.id === c.mainEchoId)!;
   const set = (id: number) => data.sonatas.find((s) => s.id === id)!;
   const delta = current > 0 ? (c.value / current - 1) * 100 : 0;
-  const mono = c.sets[0] === c.sets[1];
+  // a 2-piece names the sets that give the same bonus
+  const named = (p: SetPick) => (p.n === 2 ? [p.id, ...sameTwoPiece(data, p.id)] : [p.id]).map((id) => set(id).name).join(' / ');
+  const [first, ...rest] = c.sets;
   return (
     <li className="rounded-xl border border-white/10 bg-black/25 p-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -133,13 +140,13 @@ function ResultCard({ rank, c, current, applied, onApply }: { rank: number; c: F
       <div className="mt-2 grid gap-2 text-sm sm:grid-cols-3">
         <Thing icon={img(`weapon:${weapon.id}`)} title={`${weapon.name} R${c.weapon.rank}`} sub={`${weapon.rarity}★ ${weapon.type}`} />
         <Thing icon={echoImg(echo.id)} title={echo.name.replace(/^Phantom:\s*/, '')}
-          sub={c.alsoEchoes?.length ? o.mainEchoOr(c.alsoEchoes.map((id) => data.echoes.find((e) => e.id === id)!.name).join(' / ')) : o.mainEcho} />
-        <Thing icon={img(`sonata:${c.sets[0]}`)} title={`${set(c.sets[0]).name} ${mono ? 5 : 3}pc`}
-          sub={mono ? '' : `+ ${[c.sets[1], ...(c.alsoSets ?? [])].map((s) => set(s).name).join(' / ')} 2pc`} />
+          sub={c.alsoEchoes?.length ? o.mainEchoOr(echo.cost, c.alsoEchoes.map((id) => data.echoes.find((e) => e.id === id)!.name).join(' / ')) : o.mainEcho(echo.cost)} />
+        <Thing icon={img(`sonata:${first.id}`)} title={o.setPieces(named(first), first.n)}
+          sub={rest.map((p) => `+ ${o.setPieces(named(p), p.n)}`).join(' ')} />
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
         {c.mains.map((m, i) => (
-          <span key={i} className="rounded-md bg-white/5 px-2 py-0.5"><span className="text-muted">{[4, 3, 3, 1, 1][i]} · </span>{shortStat(m)}</span>
+          <span key={i} className="rounded-md bg-white/5 px-2 py-0.5"><span className="text-muted">{c.costs[i]} · </span>{shortStat(m)}</span>
         ))}
       </div>
     </li>
