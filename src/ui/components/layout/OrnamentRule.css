@@ -1,0 +1,17 @@
+/* thin divider with a small diamond in the middle, like the in-game menus */
+.ornament-rule {
+  position: relative;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.18), transparent);
+}
+.ornament-rule::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: var(--color-gold);
+  opacity: 0.8;
+}

@@ -65,24 +65,6 @@ body {
   backdrop-filter: blur(14px);
 }
 
-/* thin divider with a small diamond in the middle, like the in-game menus */
-.ornament-rule {
-  position: relative;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.18), transparent);
-}
-.ornament-rule::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 6px;
-  height: 6px;
-  transform: translate(-50%, -50%) rotate(45deg);
-  background: var(--color-gold);
-  opacity: 0.8;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -90,15 +72,6 @@ body {
     animation-duration: 0.001ms !important;
     transition-duration: 0.001ms !important;
   }
-}
-
-/* changed numbers flash gold for a moment */
-.flash {
-  animation: flash 0.7s ease-out;
-}
-@keyframes flash {
-  0% { color: var(--color-gold-soft); text-shadow: 0 0 12px color-mix(in oklab, var(--color-gold) 70%, transparent); }
-  100% { text-shadow: none; }
 }
 
 /* thin scrollbars inside panels */

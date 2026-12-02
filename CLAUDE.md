@@ -28,6 +28,9 @@ npm run new-resonator -- "Name"   # start resonators/<name>/ (enums.ts from the 
   `scripts/data/build.ts` (Arikatsu/WutheringWaves_Data in `.cache/wuwa-data`). Change the build script and
   rebuild. After a rebuild, check that only what you meant to change changed.
 - **Every UI string goes in `src/strings/en.ts`.**
+- **Reuse the UI components.** Anything that appears twice (a button, toggle, input, chip, badge, avatar, panel…) is a
+  component in `src/ui/components/` (one per file, its own `.css` beside it if it needs CSS that isn't Tailwind),
+  exported from `components/index.ts`. Use the existing one; change its look there, not at the call site.
 - **Design:** game-like, modern, minimal. Usability beats copying the game's menus. The character view (lg+) is one
   fixed height for every tab: exactly the window, the whole (compact) footer showing, the page never scrolls; columns
   and lists scroll inside. Other pages are as tall as their content.
@@ -85,7 +88,18 @@ src/cloud/           backend.ts (the login + cloud-save interface), supabase.ts 
                      Env (.env.local + GitHub repo variables): VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, and
                      VITE_GOOGLE_CLIENT_ID (Google's own button + signInWithIdToken; unset = redirect via Supabase)
 src/import/          readCard.ts: WuwaBot card → build (tesseract.js OCR + icon matching)
-src/ui/              screens/ (CharacterSelect, BuildScreen, RotationScreen, TeamsSection), tabs/, components/
+src/ui/              components/  reusable pieces, one per file (import from `components`):
+                       controls/ Button, IconButton, CloseButton, BackButton, Toggle, Segmented, Chip, Tabs, Input,
+                                 Select (plain), IconSelect (icons / search), Stepper, LevelSlider, Pips
+                       layout/   Modal, Popover, SectionTitle (`page` = big heading), OrnamentRule, Collapsible
+                       display/  CharacterAvatar, SonataIcon, StatIcon, CostBadge, Stars, Label, Bar, Meter,
+                                 EchoScoreBadge, ElementGlyph, WeaponArt, RichText, AnimatedNumber, PlusMinus, StarField
+                     screens/home/ (CharacterSelect, TeamsSection, TeamEditor, CharacterCard), screens/build/
+                     (BuildScreen), screens/rotation/ (RotationScreen + Summary, Palette, Strip, StepDetail, Timeline,
+                     TeamSetup, BuffsTab, CustomBuffs, EnemyTab, OptimizeTab; rotationUi.ts), tabs/<tab>/ (one folder per
+                     build tab, split into its parts), builds/ (Builds menu, Share, shared-link banner), account/
+                     (AccountMenu, MergeDialog), import/ (card import), hooks/ (useDamage, useDismiss), lib/ (theme,
+                     format, enemy, effectText, rollQuality, skillLineNotes, skillTree)
 ```
 
 ### Effects (buffs)

@@ -3,9 +3,10 @@ import { AnimatePresence, motion } from 'motion/react';
 import type { CardResult } from '../../import/readCard';
 import { ImportDialog } from './ImportDialog';
 import { ui } from '../../strings/en';
+import { Button, CloseButton } from '../components';
 
 /** Drop / paste / pick a WuwaBot card; reads it on the device and opens the preview. */
-export function ImportCard({ compact = false }: { compact?: boolean }) {
+export function ImportCard() {
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,38 +47,31 @@ export function ImportCard({ compact = false }: { compact?: boolean }) {
 
   return (
     <>
-      {compact ? (
-        <button onClick={pick} disabled={!!busy} className="flex h-9 items-center gap-1.5 rounded-full border border-white/15 px-3 text-sm hover:border-gold disabled:opacity-50">
-          <UploadIcon /> {busy ? ui.importBusy : ui.importShort}
-        </button>
-      ) : (
-        <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-          onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}
-          className={`glass relative overflow-hidden rounded-2xl border-2 border-dashed p-6 text-center transition sm:p-8 ${over ? 'border-gold bg-gold/10' : 'border-white/15'}`}>
-          <div className="mx-auto max-w-xl">
-            <div className="mb-2 font-display text-xl tracking-wide text-gold-soft">{ui.importTitle}</div>
-            <p className="mb-5 text-sm text-muted">{ui.importHint}</p>
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              <button onClick={pick} disabled={!!busy}
-                className="flex items-center gap-2 rounded-full bg-gold/20 px-5 py-2.5 font-display tracking-wide text-gold-soft transition hover:bg-gold/30 disabled:opacity-50">
-                <UploadIcon /> {ui.importPick}
-              </button>
-              <span className="text-xs text-muted">{ui.importOr}</span>
-            </div>
-            <AnimatePresence>
-              {busy && (
-                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mt-5 flex items-center justify-center gap-3 text-sm" role="status">
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-gold border-t-transparent" />{busy}
-                </motion.div>
-              )}
-            </AnimatePresence>
-            <p className="mt-4 text-[0.6875rem] text-muted/80">{ui.importPrivacy}</p>
+      <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+        onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}
+        className={`glass relative overflow-hidden rounded-2xl border-2 border-dashed p-6 text-center transition sm:p-8 ${over ? 'border-gold bg-gold/10' : 'border-white/15'}`}>
+        <div className="mx-auto max-w-xl">
+          <div className="mb-2 font-display text-xl tracking-wide text-gold-soft">{ui.importTitle}</div>
+          <p className="mb-5 text-sm text-muted">{ui.importHint}</p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Button variant="gold" size="lg" onClick={pick} disabled={!!busy} className="flex items-center gap-2 !py-2.5 !text-base">
+              <UploadIcon /> {ui.importPick}
+            </Button>
+            <span className="text-xs text-muted">{ui.importOr}</span>
           </div>
-        </motion.section>
-      )}
+          <AnimatePresence>
+            {busy && (
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mt-5 flex items-center justify-center gap-3 text-sm" role="status">
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-gold border-t-transparent" />{busy}
+              </motion.div>
+            )}
+          </AnimatePresence>
+          <p className="mt-4 text-[0.6875rem] text-muted/80">{ui.importPrivacy}</p>
+        </div>
+      </motion.section>
       {error && !result && (
-        <div role="alert" className={`${compact ? 'fixed right-4 top-4 z-[90] max-w-sm' : 'mt-3'} rounded-xl border border-[#ff6b8b]/50 bg-[#ff6b8b]/10 px-4 py-3 text-sm`}>
-          {error} <button onClick={() => setError(null)} className="ml-2 text-muted hover:text-ink">✕</button>
+        <div role="alert" className="mt-3 flex items-center gap-3 rounded-xl border border-[#ff6b8b]/50 bg-[#ff6b8b]/10 px-4 py-3 text-sm">
+          <span className="flex-1">{error}</span> <CloseButton size="sm" onClick={() => setError(null)} />
         </div>
       )}
       <input ref={input} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) run(f); e.target.value = ''; }} />

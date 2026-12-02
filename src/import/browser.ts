@@ -1,7 +1,7 @@
 // Browser adapters for the card reader: canvas for pixels, a lazily loaded tesseract.js worker for OCR,
 // and the site's own mirrored icons for echo/set recognition. Nothing leaves the device.
 import data from '../data/current';
-import { img, type ImageKey } from '../ui/theme';
+import { img, type ImageKey } from '../ui/lib/theme';
 import type { CardImage, IconSource, Ocr, Pixels, Rect } from './pixels';
 import { readCard, type CardResult } from './readCard';
 

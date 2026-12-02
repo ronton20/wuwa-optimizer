@@ -1,15 +1,15 @@
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import data from './data/current';
-import { StarField } from './ui/StarField';
-import { CharacterSelect } from './ui/screens/CharacterSelect';
-import { BuildScreen } from './ui/screens/BuildScreen';
-import { RotationScreen } from './ui/screens/RotationScreen';
+import { OrnamentRule, StarField } from './ui/components';
+import { CharacterSelect } from './ui/screens/home/CharacterSelect';
+import { BuildScreen } from './ui/screens/build/BuildScreen';
+import { RotationScreen } from './ui/screens/rotation/RotationScreen';
 import { useBuilds } from './state/buildStore';
 import { t, ui } from './strings/en';
 import { decodeBuild } from './state/share';
-import { AccountMenu } from './ui/components/AccountMenu';
-import { MergeDialog } from './ui/components/MergeDialog';
+import { AccountMenu } from './ui/account/AccountMenu';
+import { MergeDialog } from './ui/account/MergeDialog';
 
 /** #/c/1108 <-> selected character, so the back button and links work. */
 function useHashRoute() {
@@ -96,7 +96,7 @@ export default function App() {
         </main>
 
         <footer className={`text-center text-xs text-muted ${activeId ? 'mb-20 mt-3 space-y-0.5 lg:mb-0' : 'mt-12 space-y-2'}`}>
-          <div className={`ornament-rule mx-auto max-w-sm ${activeId ? 'mb-2' : 'mb-4'}`} />
+          <OrnamentRule className={`mx-auto max-w-sm ${activeId ? 'mb-2' : 'mb-4'}`} />
           <p className="tabular">{t.dataVersion(data.meta.gameVersion, data.meta.builtAt)}</p>
           <p>{t.disclaimer}</p>
           <p className="space-x-3">

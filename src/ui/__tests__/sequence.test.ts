@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { nextSequence } from '../tabs/SequencesTab';
+import { nextSequence } from '../tabs/sequences/sequence';
 
 it('sequence nodes: click jumps to that node, clicking the last lit node clears all', () => {
   expect(nextSequence(0, 3)).toBe(3); // up

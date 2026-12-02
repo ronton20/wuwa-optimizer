@@ -1,0 +1,8 @@
+/* changed numbers flash gold for a moment */
+.flash {
+  animation: flash 0.7s ease-out;
+}
+@keyframes flash {
+  0% { color: var(--color-gold-soft); text-shadow: 0 0 12px color-mix(in oklab, var(--color-gold) 70%, transparent); }
+  100% { text-shadow: none; }
+}

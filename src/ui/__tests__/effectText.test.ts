@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { valueLines } from '../effectText';
+import { valueLines } from '../lib/effectText';
 
 it('percent stats are not doubled ("+20% ATK"), flat stats stay plain ("+60 ATK")', () => {
   const line = (key: 'atkPct' | 'atk' | 'hpPct' | 'defPct', value: number) =>
