@@ -8,6 +8,7 @@ import { gainOf } from '../resonators/define';
 import { Skill as HiyukiSkill } from '../resonators/hiyuki/skills';
 import { Resource as HiyukiResource } from '../resonators/hiyuki/resources';
 const FROSTHEART_SKILL = gainOf(HiyukiSkill.FrostblightJadeCleave, HiyukiResource.Frostheart);
+const FROSTHEART_VISION = gainOf(HiyukiSkill.ForeclaimingInwardVision, HiyukiResource.Frostheart);
 import { machineFor } from '../rotation/machineFor';
 import { maxEnergyOf, moveResources, simulate, type RotationStep } from '../rotation/sim';
 import { DEFAULT_TIMES, FROZEN_LIBERATION_TIME } from '../rotation/timing';
@@ -209,7 +210,7 @@ describe('rotation simulation', () => {
     expect(label(15)).toBe('Basic Attack - Present Self Stage 3');
     expect(res(15, H).dedication).toBe(300);
     expect(res(16, H).dedication).toBe(0);
-    expect(res(17, H)).toMatchObject({ frostheart: 0, iai: 3, bitterfrost: 0 });
+    expect(res(17, H)).toMatchObject({ frostheart: FROSTHEART_VISION, iai: 3, bitterfrost: 0 });
     expect(label(25)).toBe('Resonance Skill - Frostblight: Petalfall');
     expect(res(25, H)).toMatchObject({ frostheart: 300, iai: 3, bitterfrost: 0 });
     expect(res(28, H)).toMatchObject({ frostheart: 0, iai: 0, bitterfrost: 3 });
@@ -261,7 +262,7 @@ describe('rotation simulation', () => {
   it('Hiyuki: Iai Stance (0 s) makes Basic the Iai strike while 100+ Frostheart is left; other moves end it', () => {
     const m = machineFor(char(H).id, data, 0);
     let s = m.press(m.initial(), 'liberation').state; // Inward Vision
-    expect(m.press(s, 'stance').move.warn).toMatch(/100 Frostheart \(has 0\)/);
+    expect(m.press(s, 'stance').move.warn).toContain(`100 Frostheart (has ${FROSTHEART_VISION})`);
     s = { ...s, res: { ...s.res, frostheart: 250 } };
     const stance = m.press(s, 'stance');
     expect(stance.move).toMatchObject({ seconds: 0, rows: [], icon: 'E1' });
@@ -296,9 +297,9 @@ describe('rotation simulation', () => {
     const m = machineFor(char(H).id, data, 2);
     let s = m.press(m.initial(), 'liberation').state;
     s = m.press(s, 'skill').state;
-    expect(s.res!.frostheart).toBe(FROSTHEART_SKILL + 50);
+    expect(s.res!.frostheart).toBe(FROSTHEART_VISION + FROSTHEART_SKILL + 50);
     s = m.press(s, 'skill').state;
-    expect(s.res!.frostheart).toBe(Math.min(300, 2 * (FROSTHEART_SKILL + 50)));
+    expect(s.res!.frostheart).toBe(Math.min(300, FROSTHEART_VISION + 2 * (FROSTHEART_SKILL + 50)));
   });
 
   it('sequence buffs time themselves from the sequence text (Hiyuki S4: 30s after her Skill)', () => {

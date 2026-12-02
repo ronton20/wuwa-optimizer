@@ -137,7 +137,7 @@ a `t{n}.` prefix on their ids and keys. Linked teammates follow the owner's own 
 - **Measured (owner's ToA clips, 2026-11-27):** Hiyuki / Suisui move times on their skill lines (`seconds`), Lucilla's held
   Basic 3.2s, the Liberation clock stop (0.15s), `NEGATIVE_STATUS_FACTOR` = 1 (a Glacio Bite number matched).
 - **Placeholders:** `DEFAULT_TIMES` for everything not recorded, Hiyuki's Jade Cleave / Petalfall Frostheart
-  (102 each on the lines; per hit comes from the data, her Skills' cast-time gain doesn't), Jump = 0.3s. Cartethyia's
+  (75 each on the lines, +50 on entering Foreclaimed Self; per hit comes from the data, her Skills' cast-time gain doesn't), Jump = 0.3s. Cartethyia's
   Conviction gains (on her lines) are read off her Liberation ring in a recording (±3 per move). Concerto checked against the portrait glow: Suisui, Lucilla,
   Hiyuki within one move; Chisa 10 short at her switch (with her Ring of Chainsaw gap, owner to check).
   Chisa's chainsaw hits match the owner's on-screen numbers within ~1% (ToA floor 1: Lv 100 Crownless, Havoc RES

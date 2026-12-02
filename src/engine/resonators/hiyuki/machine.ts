@@ -11,7 +11,7 @@ const { Dedication, Frostheart, FrosthardenIai, WhiteoutBitterfrost, SnowforgedB
 /**
  * Hiyuki (checked against her in-game rotation). What each line gives and costs is on the line (skills.ts).
  * Present Self: Intro gives Dedication and chains into Basic 3 (its Dedication doubled after her Skill); Frost Splinter
- * at full Dedication unlocks Inward Vision, which enters Foreclaimed Self with its Frostharden Iai and 0 Frostheart.
+ * at full Dedication unlocks Inward Vision, which enters Foreclaimed Self with its Frostharden Iai and its Frostheart.
  * Foreclaimed Self: Basics and skills restore Frostheart; Skill is Jade Cleave, then Petalfall right after it;
  * Iai costs Frostheart and turns 1 Frostharden Iai into 1 Whiteout Bitterfrost; Heavy at full Whiteout Bitterfrost
  * is Bitterfrost (+1 Snowforged Blade); Blade Liberation spends as many Blades as chosen and returns to Present Self.
@@ -114,7 +114,7 @@ export function hiyukiMachine(c: Character, sequence = 0): Machine {
         }
         const VISION = Skill.ForeclaimingInwardVision;
         const warn = r.ready ? undefined : 'Inward Vision becomes available after Frost Splinter';
-        return { move: m(VISION, Action.Liberation, [Action.Liberation], { cast: true, warn, frostbind: true, special: true }), state: { stage: 0, family: 'fore', form: 'fore', res: { ...r, stance: 0, ready: 0, ...set(FrosthardenIai, gainOf(VISION, FrosthardenIai)), ...set(Dedication, 0), ...set(Frostheart, 0), s1: sequence >= 1 ? 2 : 0 } } };
+        return { move: m(VISION, Action.Liberation, [Action.Liberation], { cast: true, warn, frostbind: true, special: true }), state: { stage: 0, family: 'fore', form: 'fore', res: { ...r, stance: 0, ready: 0, ...set(FrosthardenIai, gainOf(VISION, FrosthardenIai)), ...set(Dedication, 0), ...set(Frostheart, gainOf(VISION, Frostheart)), s1: sequence >= 1 ? 2 : 0 } } };
       }
       const noIai = form !== 'fore' ? 'Iai Stance is only in Foreclaimed Self' : get(Frostheart) < spendOf(IAI, Frostheart) ? `Iai Stance needs ${spendOf(IAI, Frostheart)} Frostheart (has ${get(Frostheart)})` : undefined;
       if (b === KitButton.IaiStance) {
