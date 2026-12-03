@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import data from '../data/current';
 import { signatureOf } from '../engine/resonators';
-import type { GameEvent } from '../engine/rotation/machine';
+import type { ActionEvent } from '../engine/rotation/machine';
 import type { Build, EchoPiece, Effect, Enemy, ModKey, Teammate } from '../engine/types';
 
 /** Starting build for a character nobody has built yet: S0, signature weapon (or a 5★ of its type) at R1, no echoes. */
@@ -50,15 +50,15 @@ export interface CustomBuff {
   value: number;
   /** one Resonator, or every member (each from their own action) */
   target: number | 'team';
-  on?: GameEvent;
+  on?: ActionEvent;
   seconds?: number;
   label?: string;
 }
 
 /** The action names the rotation's timing reads back from a condition's label ("After Resonance Liberation"). */
-export const EVENT_LABEL: Record<GameEvent, string> = {
+export const EVENT_LABEL: Record<ActionEvent, string> = {
   basic: 'Basic Attack', heavy: 'Heavy Attack', skill: 'Resonance Skill', liberation: 'Resonance Liberation',
-  echo: 'Echo Skill', intro: 'Intro Skill', outro: 'Outro Skill', forte: 'Forte Circuit',
+  echo: 'Echo Skill', intro: 'Intro Skill', outro: 'Outro Skill', forte: 'Forte Circuit', tuneBreak: 'Tune Break',
 };
 
 /** As an effect: a timed one is a toggle "After <action>" whose text says "for Ns", so the rotation times it like any other. */

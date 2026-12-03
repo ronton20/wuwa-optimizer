@@ -36,3 +36,6 @@ tests-support/imports/
 tests-support/new_design/
 # OCR files copied from node_modules at build time
 public/ocr/
+
+# Playwright MCP output (page snapshots, console logs, screenshots)
+.playwright-mcp/

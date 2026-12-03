@@ -43,6 +43,13 @@ export const Inherent = {
 /** Forte Circuit and its effects, as a buff's `source`. */
 export const Forte = {
   ToSculptTheSilence: 'Forte · To Sculpt the Silence',
+  SynchronizationRate: 'Forte · Synchronization Rate',
+} as const;
+
+/** Situations a line's numbers change in (skills.ts `changes`, the machine's `when`). */
+export const When = {
+  /** Instant Response and Heavenfall Edict: Unbound at once: Charged II gives 200 Synchronization Rate */
+  InstantUnbound: 'In Instant Response and Unbound',
 } as const;
 
 /** Resonance Liberation and its effects, as a buff's `source`. */

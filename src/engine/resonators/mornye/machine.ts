@@ -46,7 +46,7 @@ export function mornyeMachine(c: Character, sequence = 0): Machine {
       const enterWf = { ...set(RestMassEnergy, 0), wfConcerto: 0 };
       if (b === Action.Intro) return { move: { ...mk(c, SkillKind.Intro, [ref(Skill.Convergence), field], Action.Intro, [Action.Intro], { cast: true }), label: 'Intro Skill - Convergence + Syntony Field' }, state: at('wf', {}, enterWf) };
       if (form === 'wf') {
-        const inversion = () => ({ move: mk(c, SkillKind.Forte, [ref(Skill.HeavyAttackInversion)], Action.Heavy, [Action.Heavy], { special: true }), state: at('wf', {}, set(RelativeMomentum, 0)) });
+        const inversion = () => ({ move: mk(c, SkillKind.Forte, [ref(Skill.HeavyAttackInversion)], Action.Heavy, [Action.Heavy], { special: true, tags: { observation: 1 } }), state: at('wf', {}, set(RelativeMomentum, 0)) });
         if ((b === Action.Basic || b === Action.Heavy) && get(RelativeMomentum) >= spendOf(Skill.HeavyAttackInversion, RelativeMomentum)) return inversion();
         if (b === Action.Basic) {
           const n = s.family === 'wf' ? s.stage % 3 : 0;

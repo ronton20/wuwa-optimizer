@@ -40,4 +40,16 @@ export const buffs: KitEffect[] = [
     mods: [{ key: Mod.Amplify, value: 40 }],
     appliesTo: { dmgTypes: [DmgType.Liberation] },
   },
+  {
+    seq: 6, id: 'c.aem.s6.trail', group: Group.Sequence, source: Sequence.S6,
+    text: 'Rupturous Trail stack limit 30 → 60 (and 10 more stacks on each Seraphic Duet)',
+    mods: [],
+    raisesMax: { key: 'c.aem.trail', to: 60 },
+  },
+  {
+    seq: 6, id: 'c.aem.s6.tune', group: Group.Sequence, mode: ResonanceMode.TuneRupture, source: Sequence.S6,
+    text: 'Her Tune Rupture DMG can crit: fixed Crit. Rate 80%, Crit. DMG 275%',
+    mods: [{ key: Stat.CritRate, value: 80 }, { key: Stat.CritDmg, value: 275 }],
+    appliesTo: { dmgTypes: [DmgType.TuneRupture] },
+  },
 ];

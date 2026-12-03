@@ -2,7 +2,7 @@ import type { Character, GameData, NegativeStatus, Skill, SkillKind } from '../.
 import { computeDamage, ECHO_ROW, echoSkill, matches, type HitContext } from '../damage/damage';
 import { collectEffects, inMode, resolveEffects } from '../effects';
 import type { ActiveEffect, Build, Effect } from '../types';
-import { skillOfRow, UNISON_RESPONSE, type Machine, type MachineState, type Move, type RowRef } from './machine';
+import { ref, skillOfRow, UNISON_RESPONSE, type Machine, type MachineState, type Move, type RowRef } from './machine';
 import { machineFor } from './machineFor';
 import { statusDamage, statusRow } from '../damage/negativeStatus';
 import { STATUS_NAMES } from '../enums';
@@ -364,6 +364,15 @@ export function simulate(rotation: Pick<Rotation, 'steps' | 'freezeLiberation' |
       if (marks.some((s) => s !== 'Unseen Snare')) events.push({ char, event: 'hit:any', t });
     }
     const sh = statusHits(st.hits, t);
+    // Tune hits a teammate deals (Tune Rupture responses, Aemeath's Duet instances): theirs, with their buffs now
+    for (const x of st.tune) {
+      const mate = builds[x.by];
+      if (!mate) continue;
+      const row = ref(x.line, x.times ? { times: x.times } : {});
+      const value = rowDamage(mate, row, upFor(rulesFor(mate), x.by, t), x.levels);
+      byChar[x.by] = (byChar[x.by] ?? 0) + value;
+      sh.push({ row, value, by: x.by });
+    }
     hits.push(...sh);
     const damage = own + sh.reduce((s, h) => s + h.value, 0);
     moves.push({ step, char, move, via, t, seconds, damage, hits, buffs: [...new Set(buffs)], always, concerto: conc(char), energy: e, maxEnergy: maxE(char), warn, ...(st.info ? { chafe: st.info } : {}) });

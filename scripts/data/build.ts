@@ -37,7 +37,8 @@ const WEAPON_TYPES: Record<number, WeaponType> = { 1: 'Broadblade', 2: 'Sword', 
 const SKILL_KINDS: Record<number, SkillKind> = { 1: 'Normal', 2: 'Skill', 3: 'Liberation', 4: 'Inherent', 5: 'Intro', 6: 'Forte', 11: 'Outro', 12: 'TuneBreak' };
 // damage.json "Type" -> category. 0–4 verified by matching every skill row of the 4 launch characters
 // (e.g. Qingxiao: Heavy rows = 1, Liberation = 2, Intro = 3, Resonance Skill = 4). 5/6 not yet verified.
-const DMG_TYPES: Record<number, DmgType> = { 0: 'Basic', 1: 'Heavy', 2: 'Liberation', 3: 'Intro', 4: 'Skill', 5: 'Echo', 6: 'Outro' };
+const DMG_TYPES: Record<number, DmgType> = { 0: 'Basic', 1: 'Heavy', 2: 'Liberation', 3: 'Intro', 4: 'Skill', 5: 'Echo', 6: 'Outro', 12: 'TuneRupture' };
+// 12: Tune Rupture DMG (the Tune Rupture Responses, Aemeath's Seraphic Duet bonus instances: "considered Tune Rupture DMG")
 const SCALING: Record<number, Scaling> = { 7: 'atk', 2: 'hp', 10: 'def' };
 
 // property id (mod 10000) -> stat key; hp/atk/def become *Pct when the value is a ratio
@@ -101,6 +102,9 @@ const damage = new Map(load<any[]>('BinData/damage/damage.json').map((d) => [d.I
  */
 const STAND_IN: Record<string, number> = { 'Banish - Breakdown Form Stage 2 DMG': 12111052110 };
 
+/** Value rows that are damage despite the label ("Bonus"): Aemeath's Tune Rupture instances from Seraphic Duet. */
+const ALSO_DAMAGE = new Set(['Seraphic Duet Bonus DMG (Per Instance)']);
+
 const ROW_DMG = /^\s*[\d.]+%(\*\d+)?(\s*\+\s*[\d.]+%(\*\d+)?)*\s*$/;
 
 function parseTerms(s: string): { pct: number; count: number }[] {
@@ -120,7 +124,7 @@ function buildSkill(s: any, charElement: Element, unmatched: string[]): Skill {
       const values: string[] = (d.SkillDetailNum?.[0]?.ArrayString ?? []).slice(0, 10);
       const label = T(d.AttributeName);
       const row: SkillRow = { label, values };
-      if (values.length && values.every((v) => ROW_DMG.test(v)) && !/Cost|Regen|Cooldown|Duration|Increase|Bonus|Multiplier per|Healing|Shield/i.test(label) && !/\bSTA\b/.test(label)) {
+      if (values.length && values.every((v) => ROW_DMG.test(v)) && (ALSO_DAMAGE.has(label) || (!/Cost|Regen|Cooldown|Duration|Increase|Bonus|Multiplier per|Healing|Shield/i.test(label) && !/\bSTA\b/.test(label)))) {
         const perLevel = values.map(parseTerms);
         row.hits = perLevel[0].map((_, i) => {
           const pct = perLevel.map((lv) => lv[i]?.pct ?? 0);
@@ -200,6 +204,8 @@ const characters: Character[] = pickRoster(roleInfo, T).map((id) => {
       critRate: bp.Crit / 100,
       critDmg: bp.CritDamage / 100,
       energyRegen: bp.EnergyEfficiency / 100,
+      // WeaknessMastery: 10 on the Tune-era Resonators, 0 on older ones; read as their base Tune Break Boost
+      tuneBreakBoost: bp.WeaknessMastery ?? 0,
     },
     skills: charSkills,
     sequences,

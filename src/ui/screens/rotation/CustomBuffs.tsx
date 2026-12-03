@@ -1,4 +1,4 @@
-import type { GameEvent } from '../../../engine/rotation/machine';
+import type { ActionEvent } from '../../../engine/rotation/machine';
 import type { ModKey } from '../../../engine/types';
 import { EVENT_LABEL, useBuilds, type CustomBuff, type Team } from '../../../state/buildStore';
 import { ui } from '../../../strings/en';
@@ -11,7 +11,7 @@ const CUSTOM_KEYS: ModKey[] = [
   'dmgBasic', 'dmgHeavy', 'dmgSkill', 'dmgLib', 'dmgIntro', 'dmgEcho', 'amplify', 'resShred', 'defIgnore',
 ];
 // Forte has no wording the rotation's timing reads back, so it isn't offered
-const TRIGGERS: GameEvent[] = ['basic', 'heavy', 'skill', 'liberation', 'echo', 'intro', 'outro'];
+const TRIGGERS: ActionEvent[] = ['basic', 'heavy', 'skill', 'liberation', 'echo', 'intro', 'outro', 'tuneBreak'];
 
 /** Buffs the game data doesn't know (ToA floor buffs etc.): stat, value, who, and always / for N s after an action. */
 export function CustomBuffs({ team }: { team: Team }) {
@@ -44,7 +44,7 @@ export function CustomBuffs({ team }: { team: Team }) {
               </Select>
             </div>
             <div className="col-span-2 flex flex-wrap gap-2">
-              <Select size="sm" value={x.on ?? ''} aria-label={ui.customWhen} onChange={(e) => patch(x.id, { on: (e.target.value || undefined) as GameEvent | undefined, seconds: x.seconds ?? 10 })} className="flex-1">
+              <Select size="sm" value={x.on ?? ''} aria-label={ui.customWhen} onChange={(e) => patch(x.id, { on: (e.target.value || undefined) as ActionEvent | undefined, seconds: x.seconds ?? 10 })} className="flex-1">
                 <option value="">{ui.customAlways}</option>
                 {TRIGGERS.map((ev) => <option key={ev} value={ev}>{ui.customAfter(EVENT_LABEL[ev])}</option>)}
               </Select>

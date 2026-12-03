@@ -1,7 +1,7 @@
 import type { KitEffect } from '../types';
-import { toggle } from '../define';
+import { strainResponse, toggle } from '../define';
 import { Group, Mod, Stat } from '../../enums';
-import { Inherent, Liberation, Sequence } from './enums';
+import { Forte, Inherent, Liberation, ResonanceMode, Sequence } from './enums';
 
 /**
  * Lynae's own general buffs: inherent skills, Forte and sequences (`seq` = the sequence that unlocks it, 0 = base kit;
@@ -10,6 +10,24 @@ import { Inherent, Liberation, Sequence } from './enums';
  * Numbers come from the game text at max level. Edit a value here and the Buffs tab, damage and rotations follow.
  */
 export const buffs: KitEffect[] = [
+  {
+    seq: 0, id: 'c.lyn.flux.tr', group: Group.Self, mode: ResonanceMode.TuneRupture, source: Forte.ChromaticityModeling,
+    text: 'Photochromic Flux inflicts Tune Rupture - Shifting (25s)',
+    mods: [],
+  },
+  {
+    seq: 0, id: 'c.lyn.flux.ts', group: Group.Self, mode: ResonanceMode.TuneStrain, source: Forte.ChromaticityModeling,
+    text: 'Photochromic Flux inflicts Tune Strain - Shifting (25s)',
+    mods: [],
+  },
+  {
+    seq: 0, team: true, id: 'c.lyn.visual', group: Group.Self, source: Forte.ChromaticityModeling,
+    text: 'Basic Attack - Visual Impact: team Tune Break Boost +40 for 30s',
+    condition: toggle('After Basic Attack - Visual Impact'),
+    timed: { on: ['kit:Visual Impact'], seconds: 30 },
+    mods: [{ key: Stat.TuneBreakBoost, value: 40 }],
+  },
+  strainResponse('c.lyn.strain', 'Tune Break · Responding to Tune Strain - Interfered'),
   {
     seq: 0, team: true, id: 'c.lyn.lib', group: Group.Self, source: Liberation.PrismaticOverblast,
     text: 'After Prismatic Overblast: team deals 24% more DMG',

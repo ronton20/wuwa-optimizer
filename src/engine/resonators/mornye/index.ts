@@ -14,10 +14,12 @@ export const mornye: Resonator = {
   buffs, // own general buffs (Buffs tab): buffs.ts; one line's upgrades are on the line
   team, // what they give teammates (Team tab): team.ts
   machine: mornyeMachine, // rotation buttons: machine.ts
+  tune: { rupture: { line: Skill.TuneRuptureResponseParticleJet }, strain: {} },
   // shown on screen: parts of the kit that aren't in the numbers
   notModelled: [
-    'Healing, Interfered Marker DMG increase',
-    'Tune Rupture Response - Particle Jet bonus (S5)',
+    'Healing',
+    'Off-Tune Buildup Rate (Syntony Field): Tune Break timing is set by where the rotation places it',
+    'Visual Field (Observation Marker after a defeat)',
     'Rotations: Rest Mass Energy and Relative Momentum per move are estimates (skills.ts)',
   ],
 };

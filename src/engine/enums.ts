@@ -20,6 +20,8 @@ export const Stat = {
   AllDmg: 'dmgAll',
   /** "ignores X% DEF" */
   DefIgnore: 'defIgnore',
+  /** Tune Break Boost (points) */
+  TuneBreakBoost: 'tuneBreakBoost',
 } as const satisfies Record<string, StatKey>;
 export type Stat = StatKey;
 
@@ -48,7 +50,9 @@ export type SkillKind = SkillKindName;
 
 /** The game's damage type of a hit ("considered Resonance Liberation DMG" changes this, not the skill kind). */
 export const DmgType = {
-  Basic: 'Basic', Heavy: 'Heavy', Skill: 'Skill', Liberation: 'Liberation', Intro: 'Intro', Outro: 'Outro', Echo: 'Echo', Other: 'Other',
+  Basic: 'Basic', Heavy: 'Heavy', Skill: 'Skill', Liberation: 'Liberation', Intro: 'Intro', Outro: 'Outro', Echo: 'Echo',
+  /** Tune Rupture DMG: can't crit unless an effect gives it a fixed Crit. Rate / DMG (Aemeath S6) */
+  TuneRupture: 'TuneRupture', Other: 'Other',
 } as const satisfies Record<string, DmgTypeName>;
 export type DmgType = DmgTypeName;
 
@@ -59,6 +63,17 @@ export const NegativeStatus = {
 export type NegativeStatus = NegativeStatusName;
 /** Every Negative Status a buff can name (Glacio Bite counts as Glacio Chafe). */
 export const STATUS_NAMES: NegativeStatus[] = Object.values(NegativeStatus).filter((x) => x !== NegativeStatus.GlacioBite);
+
+/**
+ * Tune states on the target (the game's Terms 100002-100005). Shifting: some Resonators' hits inflict it. A Tune Break on
+ * a target with Shifting replaces it with Interfered: Tune Rupture - Interfered lasts 8s (Rupture responders hit it),
+ * Tune Strain - Interfered lasts 30s and stacks (Strain responders deal more DMG per stack and Tune Break Boost).
+ */
+export const Tune = {
+  RuptureShifting: 'Tune Rupture - Shifting', StrainShifting: 'Tune Strain - Shifting',
+  RuptureInterfered: 'Tune Rupture - Interfered', StrainInterfered: 'Tune Strain - Interfered',
+} as const;
+export type Tune = (typeof Tune)[keyof typeof Tune];
 
 /** Where a buff is listed: the Resonator's own kit, a sequence, or what a teammate gives. */
 export const Group = {
@@ -79,5 +94,7 @@ export type Attack = (typeof Attack)[keyof typeof Attack];
 export const Action = {
   Basic: 'basic', Heavy: 'heavy', Skill: 'skill', Liberation: 'liberation', Echo: 'echo', Intro: 'intro', Outro: 'outro', Forte: 'forte',
   Dodge: 'dodge', Air: 'air', Jump: 'jump',
+  /** Tune Break on a target whose Off-Tune Level is full (any Resonator with a Tune Break skill) */
+  TuneBreak: 'tuneBreak',
 } as const;
 export type Action = (typeof Action)[keyof typeof Action];

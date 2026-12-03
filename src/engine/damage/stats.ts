@@ -11,7 +11,7 @@ export type StatSheet = Record<StatKey, number>;
 const ZERO: StatSheet = {
   hp: 0, atk: 0, def: 0, hpPct: 0, atkPct: 0, defPct: 0, critRate: 0, critDmg: 0, energyRegen: 0, healing: 0,
   dmgGlacio: 0, dmgFusion: 0, dmgElectro: 0, dmgAero: 0, dmgSpectro: 0, dmgHavoc: 0, dmgPhysical: 0,
-  dmgBasic: 0, dmgHeavy: 0, dmgSkill: 0, dmgLib: 0, dmgIntro: 0, dmgEcho: 0, dmgAll: 0, defIgnore: 0,
+  dmgBasic: 0, dmgHeavy: 0, dmgSkill: 0, dmgLib: 0, dmgIntro: 0, dmgEcho: 0, dmgAll: 0, defIgnore: 0, tuneBreakBoost: 0,
 };
 
 export interface Stats {
@@ -42,6 +42,7 @@ export function computeStats(build: Build, data: GameData, effects: ActiveEffect
   add('base', c.name, 'critRate', c.base.critRate);
   add('base', c.name, 'critDmg', c.base.critDmg);
   add('base', c.name, 'energyRegen', c.base.energyRegen);
+  add('base', c.name, 'tuneBreakBoost', c.base.tuneBreakBoost ?? 0);
   for (const n of c.statNodes) if (!build.nodesOff?.includes(n.index)) for (const s of n.stats) add('base', `Stat node · ${n.name}`, s.stat, s.value);
   if (w) add('weapon', `${w.name} substat`, w.substat.stat, w.substat.value);
 

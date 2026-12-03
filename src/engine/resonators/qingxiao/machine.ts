@@ -77,7 +77,8 @@ export function qingxiaoMachine(c: Character, sequence = 0): Machine {
         }
         const HEAVY = Skill.HeavyAttackStringblade;
         const warn = get(QinHeart) < spendOf(HEAVY, QinHeart) || get(SwordCadence) < spendOf(HEAVY, SwordCadence) ? `Heavy Attack - Stringblade needs full Qin Heart and Sword Cadence (has ${Math.round(get(QinHeart))} / ${Math.round(get(SwordCadence))})` : undefined;
-        return { move: mk(c, SkillKind.Normal, [ref(HEAVY)], Action.Heavy, [Action.Heavy], { warn, special: true }), state: { ...at({ air: true }, { ...set(QinHeart, 0), ...set(SwordCadence, 0), et: 1, ...set(HeartSwordIntent, 0), enhanced: r.clarity }), form: 'et', family: 'et' } };
+        // Forte: Heavy Attack - Stringblade inflicts 3 Mindlock on the target (S2: 6); rotation/tune.ts counts them
+        return { move: mk(c, SkillKind.Normal, [ref(HEAVY)], Action.Heavy, [Action.Heavy], { warn, special: true, tags: { mindlock: sequence >= 2 ? 6 : 3 } }), state: { ...at({ air: true }, { ...set(QinHeart, 0), ...set(SwordCadence, 0), et: 1, ...set(HeartSwordIntent, 0), enhanced: r.clarity }), form: 'et', family: 'et' } };
       }
       if (b === Action.Skill) {
         if (s.air && !r.et) {
@@ -92,8 +93,8 @@ export function qingxiaoMachine(c: Character, sequence = 0): Machine {
         return { move: mk(c, SkillKind.Skill, [ref(Skill.SeveringNoteJudgement)], Action.Skill, [Action.Skill], { cast: true }), state: at(r.et ? {} : { next: 3 }, { ...qin, chime: 0 }) };
       }
       if (b === Action.Liberation) return { move: mk(c, SkillKind.Liberation, [ref(Skill.BillowsBeneathHeaven)], Action.Liberation, [Action.Liberation], { cast: true }), state: at({}, { clarity: 1 }) };
-      // Sword Flight ends on landing: Basic after the Intro is Stringblade Stage 1
-      if (b === Action.Intro) return { move: mk(c, SkillKind.Intro, [ref(Skill.TonalityShift)], Action.Intro, [Action.Intro], { cast: true }), state: at({}, { ...plus(SwordCadence, gainOf(Skill.TonalityShift, SwordCadence)), chime: 1 }) };
+      // she ends the Intro in the air: Basic after it is Mid-air Stringblade 1 (Prydwen's rotation: Intro → Mid-air 1, 2, 3)
+      if (b === Action.Intro) return { move: mk(c, SkillKind.Intro, [ref(Skill.TonalityShift)], Action.Intro, [Action.Intro], { cast: true }), state: at({ air: true }, { ...plus(SwordCadence, gainOf(Skill.TonalityShift, SwordCadence)), chime: 1 }) };
       const out = g.press(s, b);
       return { move: out.move, state: b === Action.Echo || b === Action.Outro ? s : at({}) };
     },

@@ -5,7 +5,7 @@ import { SKILL_LABEL, STAT_LABEL } from '../../strings/en';
 const MOD_LABEL: Partial<Record<ModKey, string>> = {
   amplify: 'DMG Amplified', multBonus: 'DMG Multiplier', resShred: 'RES ignored', defIgnore: 'DEF ignored',
 };
-const FLAT = new Set<ModKey>(['atk', 'hp', 'def']);
+const FLAT = new Set<ModKey>(['atk', 'hp', 'def', 'tuneBreakBoost']);
 
 const num = (v: number) => (Math.round(v * 100) / 100).toString();
 export const modLabel = (k: ModKey) => MOD_LABEL[k] ?? STAT_LABEL[k as keyof typeof STAT_LABEL] ?? k;

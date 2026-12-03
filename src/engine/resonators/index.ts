@@ -2,7 +2,7 @@ import type { GameData, Weapon } from '../../data/types';
 import type { Inflicts } from '../rotation/machine';
 import type { Effect } from '../types';
 import type { KitEffect, MachineFactory, RecordedTimes, Resonator, TeamEffect } from './types';
-import type { LineUpgrade, SkillLine } from './define';
+import type { LineUpgrade, Shift, SkillLine, TuneKit } from './define';
 
 import { aemeath } from './aemeath';
 import { carlotta } from './carlotta';
@@ -76,6 +76,13 @@ export const STATUS_ROWS: Record<string, Record<string, Inflicts>> = table((r) =
   });
   return rows.length ? Object.fromEntries(rows) : undefined;
 });
+/** Tune Shifting per damage row, keyed "Kind|Row label" (rotation/tune.ts looks them up per hit). */
+export const TUNE_ROWS: Record<string, Record<string, Shift[]>> = table((r) => {
+  const rows = (r.skills ?? []).filter((l) => l.shifts?.length).map((l) => [`${l.kind}|${l.label}`, l.shifts!] as const);
+  return rows.length ? Object.fromEntries(rows) : undefined;
+});
+/** How each Resonator takes part in Tune Break (responses). */
+export const TUNE_KITS: Record<string, TuneKit> = table((r) => r.tune);
 export const RECORDED_TIMES: Record<string, RecordedTimes> = table((r) => r.timings);
 export const MACHINES: Record<string, MachineFactory> = table((r) => r.machine);
 export const SIGNATURE: Record<string, string> = table((r) => r.signatureWeapon);

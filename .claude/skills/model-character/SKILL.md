@@ -156,7 +156,10 @@ If the kit needed something the engine can't do, add it to Gaps below (and fix i
   `engine/damage/negativeStatus.ts`). Havoc Bane's DEF −2%/stack is a Chisa kit stack effect (`c.chisa.bane`; other appliers should share its key). Not yet: stack-limit raises other than Suisui's
   Landscape, moves that fill stacks to the limit or trigger a status hit directly (Hsin, Cartethyia S2), the
   base factor is unconfirmed (`NEGATIVE_STATUS_FACTOR`).
-- Tune Rupture / Tune Strain / Tune Break damage and Tune Break Boost: not modelled.
+- Tune (rotation/tune.ts): a line's `shifts` (Shifting it inflicts, by mode), the card's `tune` (`rupture.line` response,
+  `strain` responder), `strainResponse(...)` in buffs.ts, Tune Break Boost as `Stat.TuneBreakBoost`. Not yet: Tune Break
+  DMG itself (not in the data), Off-Tune Level / Mistune (the rotation places the Tune Break button), per-skill Shifting
+  cooldowns ("once every 3s").
 - Fixed-number hits ("61,803 Havoc DMG") and multiplier formulas in text ("42% × stacks × …"): no row type yet.
 - Healing and shields: not computed.
 - Echo-type conversion ("counts as Echo Skill DMG"): not modelled per move.

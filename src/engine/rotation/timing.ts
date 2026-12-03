@@ -1,8 +1,9 @@
 import type { Character, GameData } from '../../data/types';
 import type { Build, Effect } from '../types';
 import type { GameEvent, Move, TimingKind } from './machine';
-import { KITS, RECORDED_TIMES, STATUS_ROWS } from '../resonators';
-import { STATUS_NAMES } from '../enums';
+import { KITS, RECORDED_TIMES, STATUS_ROWS, TUNE_KITS, TUNE_ROWS } from '../resonators';
+import { STATUS_NAMES, Tune } from '../enums';
+import { MARK_BY, TUNE_MARKS } from './tune';
 import { KIT_INFLICTS, type Mark as Status } from './status';
 
 /**
@@ -69,7 +70,7 @@ function eventsOf(label: string): GameEvent[] {
   const found: [number, GameEvent][] = [];
   const add = (re: RegExp, ev: GameEvent) => { const m = label.match(re); if (m?.index !== undefined) found.push([m.index, ev]); };
   add(/\bOutro\b/i, 'outro'); add(/\bIntro\b/i, 'intro'); add(/\bLiberation\b/i, 'liberation'); add(/Resonance Skill|(?<!Intro |Echo |Outro )\bSkill\b/, 'skill');
-  add(/Echo Skill/i, 'echo'); add(/Heavy Attack|\bHeavy\b/, 'heavy'); add(/Basic Attack|\bBasic\b/, 'basic');
+  add(/Echo Skill/i, 'echo'); add(/Heavy Attack|\bHeavy\b/, 'heavy'); add(/Basic Attack|\bBasic\b/, 'basic'); add(/\bTune Break\b/, 'tuneBreak');
   return [...new Set(found.sort((x, y) => x[0] - y[0]).map(([, e]) => e))];
 }
 
@@ -99,18 +100,18 @@ function gearText(e: Effect, data?: GameData): string {
 
 const PHRASE: Record<GameEvent, RegExp> = {
   liberation: /Resonance Liberation/i, skill: /Resonance Skill/i, intro: /Intro Skill/i, outro: /Outro Skill/i,
-  echo: /Echo Skill/i, heavy: /Heavy Attack/i, basic: /Basic Attack|Normal Attack/i, forte: /Forte/i,
+  echo: /Echo Skill/i, heavy: /Heavy Attack/i, basic: /Basic Attack|Normal Attack/i, forte: /Forte/i, tuneBreak: /Tune Break/i,
 };
 
 /** Seconds from the sentence of a text that talks about the event ("…after casting Resonance Liberation … for 15s"). */
 function secondsFor(text: string, on: (GameEvent | RegExp)[], onlySentence = true) {
   // "Crit. Rate" doesn't end a sentence
   const sentences = plain(text).split(/(?<=(?<!Crit)\.)\s/).filter((x) => secondsIn(x) !== undefined);
-  const hit = sentences.find((x) => on.some((ev) => (typeof ev === 'string' ? PHRASE[ev] : ev).test(x))) ?? (onlySentence && sentences.length === 1 ? sentences[0] : undefined);
+  const hit = sentences.find((x) => on.some((ev) => (typeof ev === 'string' ? PHRASE[ev] ?? /$^/ : ev).test(x))) ?? (onlySentence && sentences.length === 1 ? sentences[0] : undefined);
   return hit ? secondsIn(hit) : undefined;
 }
 
-const STATUSES: Status[] = [...STATUS_NAMES, 'Unseen Snare'];
+const STATUSES: Status[] = [...STATUS_NAMES, 'Unseen Snare', ...TUNE_MARKS];
 
 /** "Inflicted Havoc Bane" / "Team inflicted a Negative Status" / "Target has Aero Erosion": the statuses, or undefined
  * when any part isn't a Negative Status the simulator tracks ("…or gained Unison", Tune Strain). */
@@ -118,13 +119,20 @@ function statusCondition(label: string): { statuses: Status[]; team: boolean; ta
   const m = label.match(/^(Team )?(?:inflicted|inflicting|applied) (.+)$/i) ?? label.match(/^()Target has (.+)$/);
   if (!m) return undefined;
   const parts = m[2].split(/ or | \/ /).map((x) => x.trim());
-  const statuses = parts.flatMap((p) => (/^a Negative Status$/i.test(p) ? STATUSES : STATUSES.filter((s) => s === p)));
+  const statuses = parts.flatMap((p) => (/^a Negative Status$/i.test(p) ? STATUSES.filter((s) => !(TUNE_MARKS as string[]).includes(s)) : STATUSES.filter((s) => s === p)));
   if (parts.some((p) => !/^a Negative Status$/i.test(p) && !STATUSES.includes(p as Status))) return undefined;
   return { statuses, team: !!m[1], target: /^Target has/.test(label) };
 }
 
-/** Can this Resonator inflict the status in a rotation (a skill line of theirs inflicts it)? Glacio Bite is Chafe. */
-const inflicts = (name: string | undefined, s: Status) => !!name && (Object.values(STATUS_ROWS[name] ?? {}).some((i) => i.status === s) || !!KIT_INFLICTS[name]?.includes(s));
+/**
+ * Can this Resonator inflict the status in a rotation (a skill line of theirs inflicts it)? Glacio Bite is Chafe. Tune:
+ * their lines' Shifting; Interfered follows Shifting (any Tune Break turns it), or their own Tune Rupture response.
+ */
+const shifts = (name: string, s: Status) => Object.values(TUNE_ROWS[name] ?? {}).some((l) => l.some((x) => x.state === s));
+const inflicts = (name: string | undefined, s: Status): boolean => !!name && (Object.values(STATUS_ROWS[name] ?? {}).some((i) => i.status === s)
+  || !!KIT_INFLICTS[name]?.includes(s) || !!MARK_BY[name]?.includes(s as never) || shifts(name, s)
+  || (s === Tune.RuptureInterfered && (shifts(name, Tune.RuptureShifting) || !!TUNE_KITS[name]?.rupture))
+  || (s === Tune.StrainInterfered && shifts(name, Tune.StrainShifting)));
 
 /**
  * `build` (the build the effect is collected for, with its team) lets Negative Status triggers be timed: only when
@@ -145,6 +153,12 @@ export function timedRule(e: Effect, owner: Character | undefined, data?: GameDa
     return s && build && team().some((n) => inflicts(n, s)) ? { on: [], seconds: 0, stacksOf: s } : undefined;
   }
   if (!e.condition || e.condition.kind !== 'toggle') return undefined;
+  if (e.timed) return { on: e.timed.on, seconds: e.timed.seconds, ...(e.timed.anyone ? { anyone: true as const } : {}) };
+  // "Team cast a Tune Break": anyone's Tune Break, for the time its text gives
+  if (/^Team cast a Tune Break$/i.test(e.condition.label)) {
+    const seconds = secondsIn(e.text) ?? secondsFor(sourceText(e, data), ['tuneBreak']);
+    return seconds ? { on: ['tuneBreak'], seconds, anyone: true } : undefined;
+  }
   const fromTeammate = /^t\d\./.test(e.id);
   // a teammate's set / main echo / weapon (teammateGear.ts): the action its text starts with ("Outro after Echo Skill: …"
   // is the Outro), "incoming" / "next Resonator" = only the one switching in, the duration from the game text

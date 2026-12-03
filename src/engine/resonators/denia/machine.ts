@@ -1,6 +1,6 @@
 import type { Character } from '../../../data/types';
 import { atSequence, gainOf, gauge, resourcesAt, spendOf, type SkillLine, using } from '../define';
-import { mk, ref, genericMachine, BASE_BUTTONS, type Machine, type MachineState } from '../../rotation/machine';
+import { mk, ref, genericMachine, BASE_BUTTONS, JUMP, jump, type Machine, type MachineState } from '../../rotation/machine';
 import { Action, SkillKind } from '../../enums';
 import { Resource } from './resources';
 import { Skill as Skills } from './skills';
@@ -27,6 +27,7 @@ export function deniaMachine(c: Character, sequence = 0): Machine {
   const R = (s: MachineState) => ({ void: 0, charge: 0, cores: 0, banish: 0, ...s.res });
   const stage = [Skill.BasicAttackStagecraftFormStage1, Skill.BasicAttackStagecraftFormStage2, Skill.BasicAttackStagecraftFormStage3, Skill.BasicAttackStagecraftFormStage4];
   const brk = [Skill.BasicAttackBreakdownFormStage1, Skill.BasicAttackBreakdownFormStage2, Skill.BasicAttackBreakdownFormStage3, Skill.BasicAttackBreakdownFormStage4];
+  const air = [Skill.MidAirAttackBreakdownFormStage1, Skill.MidAirAttackBreakdownFormStage2, Skill.MidAirAttackBreakdownFormStage3, Skill.MidAirAttackBreakdownFormStage4];
   const ticks = Math.floor(EROSION_FIELD.seconds / (sequence >= 4 ? EROSION_FIELD.everyAtS4 : EROSION_FIELD.every));
   const hints: Record<string, string> = {
     basic: 'Stagecraft: Basic 1-4 (Void Particle) · Breakdown: Basic 1-4 (Conformal Charge, faster with Void Particle) · after Banish Stage 1: Stage 2',
@@ -34,7 +35,7 @@ export function deniaMachine(c: Character, sequence = 0): Machine {
     liberation: 'Final Act - Stagecraft Form (→ Breakdown Form) · Final Act - Breakdown Form at 100 Conformal Charge (Erosion Field, → Stagecraft Form)',
   };
   return {
-    buttons: BASE_BUTTONS.map((b) => ({ ...b, hint: hints[b.id] ?? b.hint })),
+    buttons: [...BASE_BUTTONS.map((b) => ({ ...b, hint: hints[b.id] ?? b.hint })), JUMP],
     exact: g.exact,
     initial: () => ({ stage: 0, family: 'stage', form: 'stage', res: { [DarkCore.key]: sequence >= 3 ? DarkCore.max : START.darkCores, [VoidParticle.key]: sequence >= 3 ? VoidParticle.max : START.voidParticle } }),
     swappedOut: (s) => ({ ...s, stage: 0, next: undefined, air: false, res: { ...R(s), banish: 0 } }),
@@ -50,6 +51,7 @@ export function deniaMachine(c: Character, sequence = 0): Machine {
       const at = (f: string, patch: Partial<MachineState>, res: Record<string, number> = {}): MachineState => ({ stage: 0, family: f, form: f, air: false, ...patch, res: { ...r, banish: 0, ...res } });
       const levels = { 'c.den.breakdown': form === 'break' ? 1 : 0, 'c.den.void': form === 'break' && get(VoidParticle) > 0 ? 1 : 0 };
       const voidUp = (line: SkillLine) => plus(VoidParticle, gainOf(line, VoidParticle));
+      if (b === Action.Jump) return jump(s);
       if (form === 'break') {
         // Normal Attacks build it twice as fast while she holds Void Particle
         const charge = (line: SkillLine) => plus(ConformalCharge, gainOf(line, ConformalCharge) * (line.kind === SkillKind.Normal && get(VoidParticle) > 0 ? 2 : 1));
@@ -59,6 +61,11 @@ export function deniaMachine(c: Character, sequence = 0): Machine {
             move: { ...mk(c, SkillKind.Skill, [ref(row)], Action.Skill, [Action.Skill], { levels: { ...levels, 'c.den.cores': get(DarkCore) } }), label: `Banish - Breakdown Form Stage 2 (${get(DarkCore)} Dark Core${get(DarkCore) === 1 ? '' : 's'})` },
             state: at('break', {}, { ...set(DarkCore, 0), ...charge(row) }),
           };
+        }
+        // in the air: Mid-air Attack - Breakdown Form Stages 1-4
+        if (b === Action.Basic && s.air) {
+          const n = s.family === 'breakAir' ? s.stage % 4 : 0;
+          return { move: mk(c, SkillKind.Normal, [ref(air[n])], Action.Air, [Action.Basic], { levels }), state: at('break', { stage: n + 1, family: 'breakAir', air: n < 3 }, { ...charge(air[n]), ...plus(VoidParticle, -spendOf(air[n], VoidParticle)) }) };
         }
         if (b === Action.Basic) {
           const n = s.next !== undefined ? s.next : s.family === 'break' ? s.stage % 4 : 0;

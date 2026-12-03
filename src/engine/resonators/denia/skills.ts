@@ -1,8 +1,10 @@
-import { lineOf, stacks, toggle, upgrade } from '../define';
-import { Group, Mod, NegativeStatus, Stat } from '../../enums';
+import { lineOf, stacks, toggle, upgrade, type Shift } from '../define';
+import { Group, Mod, NegativeStatus, Stat, Tune } from '../../enums';
 import { Forte, ResonanceMode, ResonanceSkill, Sequence } from './enums';
 import type { ResourceName } from './resources';
 
+// Resonance Mode - Tune Strain: these lines inflict Tune Strain - Shifting and reset Tune Strain - Interfered (Forte text)
+const SHIFTS: Shift[] = [{ state: Tune.StrainShifting, mode: ResonanceMode.TuneStrain }];
 const line = lineOf<ResourceName>();
 
 // Upgrades on several lines: each line they touch lists them in `upgrades`
@@ -42,10 +44,12 @@ export const Skill = {
   }),
   BasicAttackStagecraftFormStage3: line('Normal', 'Basic Attack - Stagecraft Form Stage 3 DMG', {
     data: { multiplier: '25.49%*3', scaling: 'atk', element: 'Fusion', type: 'Basic', concerto: 3.21, energy: 1.62, gauges: { 0: 9 }, skillIcon: 'skill:1005301' },
+    shifts: SHIFTS,
     inflicts: { status: NegativeStatus.FusionBurst, stacks: 1, mode: ResonanceMode.FusionBurst },
   }),
   BasicAttackStagecraftFormStage4: line('Normal', 'Basic Attack - Stagecraft Form Stage 4 DMG', {
     data: { multiplier: '128.00%', scaling: 'atk', element: 'Fusion', type: 'Basic', concerto: 5.37, energy: 0.69, gauges: { 0: 30 }, skillIcon: 'skill:1005301' },
+    shifts: SHIFTS,
     inflicts: { status: NegativeStatus.FusionBurst, stacks: 1, mode: ResonanceMode.FusionBurst },
   }),
   HeavyAttackStagecraftForm: line('Normal', 'Heavy Attack - Stagecraft Form DMG', {
@@ -73,6 +77,7 @@ export const Skill = {
   }),
   BasicAttackBreakdownFormStage3: line('Normal', 'Basic Attack - Breakdown Form Stage 3 DMG', {
     data: { multiplier: '62.39%', scaling: 'atk', element: 'Fusion', type: 'Basic', concerto: 2.62, energy: 1.31, gauges: { 2: 6 }, skillIcon: 'skill:1005301' },
+    shifts: SHIFTS,
     inflicts: { status: NegativeStatus.FusionBurst, stacks: 1, mode: ResonanceMode.FusionBurst },
     spends: { VoidParticle: 25 }, // estimate
     upgrades: [
@@ -81,6 +86,7 @@ export const Skill = {
   }),
   BasicAttackBreakdownFormStage4: line('Normal', 'Basic Attack - Breakdown Form Stage 4 DMG', {
     data: { multiplier: '35.54%+82.92%', scaling: 'atk', element: 'Fusion', type: 'Basic', concerto: 4.97, energy: 2.49, gauges: { 2: 11 }, skillIcon: 'skill:1005301' },
+    shifts: SHIFTS,
     inflicts: { status: NegativeStatus.FusionBurst, stacks: 1, mode: ResonanceMode.FusionBurst },
     spends: { VoidParticle: 25 }, // estimate
     upgrades: [
@@ -107,6 +113,7 @@ export const Skill = {
   }),
   MidAirAttackBreakdownFormStage3: line('Normal', 'Mid-air Attack - Breakdown Form Stage 3 DMG', {
     data: { multiplier: '62.39%', scaling: 'atk', element: 'Fusion', type: 'Basic', concerto: 2.62, energy: 1.31, gauges: { 2: 6 }, skillIcon: 'skill:1005301' },
+    shifts: SHIFTS,
     inflicts: { status: NegativeStatus.FusionBurst, stacks: 1, mode: ResonanceMode.FusionBurst },
     upgrades: [
       UPGRADE_VOID,
@@ -114,6 +121,7 @@ export const Skill = {
   }),
   MidAirAttackBreakdownFormStage4: line('Normal', 'Mid-air Attack - Breakdown Form Stage 4 DMG', {
     data: { multiplier: '35.54%+82.92%', scaling: 'atk', element: 'Fusion', type: 'Basic', concerto: 4.97, energy: 2.49, gauges: { 2: 11 }, skillIcon: 'skill:1005301' },
+    shifts: SHIFTS,
     inflicts: { status: NegativeStatus.FusionBurst, stacks: 1, mode: ResonanceMode.FusionBurst },
     upgrades: [
       UPGRADE_VOID,
@@ -163,6 +171,7 @@ export const Skill = {
   // Liberation · Final Act
   FinalActStagecraftForm: line('Liberation', 'Final Act - Stagecraft Form DMG', {
     data: { multiplier: '397.62%', scaling: 'atk', element: 'Fusion', type: 'Liberation', skillIcon: 'skill:1005303' },
+    shifts: SHIFTS,
     inflicts: { status: NegativeStatus.FusionBurst, stacks: 2, mode: ResonanceMode.FusionBurst },
     upgrades: [
       {
@@ -175,6 +184,7 @@ export const Skill = {
   }),
   FinalActBreakdownForm: line('Liberation', 'Final Act - Breakdown Form DMG', {
     data: { multiplier: '198.81%*4', scaling: 'atk', element: 'Fusion', type: 'Liberation', energy: 30, skillIcon: 'skill:1005303' },
+    shifts: SHIFTS,
     inflicts: { status: NegativeStatus.FusionBurst, stacks: 2, mode: ResonanceMode.FusionBurst },
     spends: { ConformalCharge: 100 }, // needs it full; also consumes all Void Particle
     changes: [{ seq: 3, source: Sequence.S3, concerto: 30 }],
@@ -190,17 +200,20 @@ export const Skill = {
   // Intro · Formal Greetings
   ItsBeenAWhile: line('Intro', "It's Been A While! DMG", {
     data: { multiplier: '104.62%', scaling: 'atk', element: 'Fusion', type: 'Intro', energy: 10, skillIcon: 'skill:1005306' },
+    shifts: SHIFTS,
     inflicts: { status: NegativeStatus.FusionBurst, stacks: 2, mode: ResonanceMode.FusionBurst },
     gains: { VoidParticle: 25, DarkCore: 1 },
   }),
   KnockKnock: line('Intro', 'Knock Knock DMG', {
     data: { multiplier: '51.74%*3', scaling: 'atk', element: 'Fusion', type: 'Intro', energy: 10.02, skillIcon: 'skill:1005306' },
+    shifts: SHIFTS,
     inflicts: { status: NegativeStatus.FusionBurst, stacks: 2, mode: ResonanceMode.FusionBurst },
     gains: { VoidParticle: 25, DarkCore: 1 },
   }),
   // Forte · "Flawless"
   ErosionFieldPerTick: line('Forte', 'Erosion Field DMG per tick', {
     data: { multiplier: '136.33%', scaling: 'atk', element: 'Fusion', type: 'Liberation', skillIcon: 'skill:1005307' },
+    shifts: SHIFTS,
     inflicts: { status: NegativeStatus.FusionBurst, stacks: 2, mode: ResonanceMode.FusionBurst },
   }),
 };

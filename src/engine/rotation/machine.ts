@@ -15,7 +15,11 @@ import { extraOf, type SkillLine } from '../resonators/define';
  */
 
 /** Things that happen in a rotation; timed buffs start on them. */
-export type GameEvent = 'basic' | 'heavy' | 'skill' | 'liberation' | 'echo' | 'intro' | 'outro' | 'forte';
+export type GameEvent = 'basic' | 'heavy' | 'skill' | 'liberation' | 'echo' | 'intro' | 'outro' | 'forte' | 'tuneBreak'
+  /** a kit's own named moment a buff starts on (an effect's `timed.on`): 'kit:Visual Impact' */
+  | `kit:${string}`;
+/** The plain actions (no kit events): what a custom buff can start on. */
+export type ActionEvent = Exclude<GameEvent, `kit:${string}`>;
 
 export interface Button { id: string; label: string; kind: SkillKind; hint?: string }
 
@@ -252,6 +256,21 @@ export function genericMachine(c: Character): Machine {
   };
 }
 
+
+/**
+ * Tune Break (Resonators with a TuneBreak skill), when the target's Off-Tune Level is full: the rotation places it
+ * (Off-Tune Level isn't simulated). Turns Shifting on the target into Interfered (rotation/tune.ts). Its own damage
+ * isn't in the game data: 0 here. Machines whose moves chain from it (Aemeath, Qingxiao: Basic → Stage 3) handle the
+ * button themselves.
+ */
+export const TUNE_BREAK: Button = { id: 'tuneBreak', label: 'Tune Break', kind: 'TuneBreak', hint: 'When the target’s Off-Tune Level is full: turns Shifting into Interfered (its own DMG isn’t in the game data)' };
+// shortcut: 1s is a placeholder (no recording yet), replace from a clip like the other action times
+export const tuneBreakMove = (): Move => ({ label: 'Tune Break', kind: 'TuneBreak', rows: [], timing: 'skill', events: ['tuneBreak'], seconds: 1 });
+export const withTuneBreak = (m: Machine): Machine => ({
+  ...m,
+  buttons: [...m.buttons, TUNE_BREAK],
+  press: (s, b, o) => (b === TUNE_BREAK.id ? { move: tuneBreakMove(), state: { ...s, stage: 0, next: undefined } } : m.press(s, b, o)),
+});
 
 /** Jumping: no damage of its own; it cancels the move before it and puts them in the air (estimate: 0.3 s). */
 export const JUMP: Button = { id: 'jump', label: 'Jump', kind: 'Normal', hint: 'Jump (cancels the move before it); Basic in the air does mid-air attacks' };

@@ -4,6 +4,7 @@ import data from '../data/current';
 import { img, type ImageKey } from '../ui/lib/theme';
 import type { CardImage, IconSource, Ocr, Pixels, Rect } from './pixels';
 import { readCard, type CardResult } from './readCard';
+import { readEchoShot, type EchoShot } from './readEchoShot';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -71,4 +72,8 @@ const browserIcons: IconSource = async (key, size, bg) => {
 
 export async function readCardFile(file: Blob, onStep?: (s: string) => void): Promise<CardResult> {
   return readCard(await cardFromFile(file), data, browserOcr, browserIcons, onStep);
+}
+
+export async function readEchoFile(file: Blob): Promise<EchoShot> {
+  return readEchoShot(await cardFromFile(file), data, browserOcr, browserIcons);
 }

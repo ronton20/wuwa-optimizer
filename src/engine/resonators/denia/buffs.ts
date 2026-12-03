@@ -1,5 +1,5 @@
 import type { KitEffect } from '../types';
-import { stacks, toggle } from '../define';
+import { stacks, strainResponse, toggle } from '../define';
 import { Element, Group, Mod, Stat } from '../../enums';
 import { Inherent, Liberation, ResonanceMode, Sequence } from './enums';
 
@@ -21,6 +21,25 @@ export const buffs: KitEffect[] = [
     text: 'In an Entropy Shift state: team Fusion DMG +30%',
     condition: toggle('Denia in an Entropy Shift state'),
     mods: [{ key: Stat.FusionDmg, value: 30 }],
+  },
+  {
+    seq: 0, team: true, id: 'c.den.etched.ts', group: Group.Self, mode: ResonanceMode.TuneStrain, source: Inherent.EtchedColors,
+    text: 'In an Entropy Shift state: team Tune Break Boost +10',
+    condition: toggle('Denia in an Entropy Shift state', { key: 'c.den.etched' }),
+    mods: [{ key: Stat.TuneBreakBoost, value: 10 }],
+  },
+  {
+    seq: 0, team: true, id: 'c.den.etched.otbr', group: Group.Self, mode: ResonanceMode.TuneStrain, source: Inherent.EtchedColors,
+    text: 'Off-Tune Buildup Rate 150%+: Tune Break Boost +40 (+8 per 10% over 100%; Off-Tune Buildup Rate isn’t a stat here: e.g. inside Mornye’s Syntony Field, +50%)',
+    condition: toggle('Off-Tune Buildup Rate at least 150%', { on: false }),
+    mods: [{ key: Stat.TuneBreakBoost, value: 40 }],
+  },
+  strainResponse('c.den.strain', 'Tune Break · Responding to Tune Strain - Interfered', { mode: ResonanceMode.TuneStrain }),
+  {
+    seq: 2, team: true, id: 'c.den.s2.ts', group: Group.Sequence, mode: ResonanceMode.TuneStrain, source: Sequence.S2,
+    text: 'After the team inflicts Tune Strain - Shifting: Tune Break Boost +20 for 15s',
+    condition: toggle('Team inflicted Tune Strain - Shifting'),
+    mods: [{ key: Stat.TuneBreakBoost, value: 20 }],
   },
   {
     seq: 1, id: 'c.den.s1', group: Group.Sequence, source: Sequence.S1,

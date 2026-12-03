@@ -1,6 +1,6 @@
 import type { Character } from '../../data/types';
 import type { Machine, TimingKind } from '../rotation/machine';
-import type { Resource, SkillLine } from './define';
+import type { Resource, SkillLine, TuneKit } from './define';
 import type { Effect } from '../types';
 
 /** One of a Resonator's own buffs. `seq` = sequence that unlocks it (0 = base kit); `maxSeq` = a later one replaces it. */
@@ -53,6 +53,8 @@ export interface Resonator {
   buffs?: KitEffect[];
   /** buffs for teammates: team.ts */
   team?: TeamEffect[];
+  /** how they take part in Tune Break: their Rupture response line, whether they respond to Tune Strain */
+  tune?: TuneKit;
   /** rotation machine: machine.ts (without one, the generic machine is used) */
   machine?: MachineFactory;
   /** measured times of what has no skill line (per kind of action, Jump), and where they came from */

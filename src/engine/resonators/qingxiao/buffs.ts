@@ -1,5 +1,5 @@
 import type { KitEffect } from '../types';
-import { toggle } from '../define';
+import { strainResponse, toggle } from '../define';
 import { Group, Stat } from '../../enums';
 import { Sequence } from './enums';
 
@@ -10,6 +10,8 @@ import { Sequence } from './enums';
  * Numbers come from the game text at max level. Edit a value here and the Buffs tab, damage and rotations follow.
  */
 export const buffs: KitEffect[] = [
+  { ...strainResponse('c.qing.strain', 'Tune Break · Responding to Tune Strain - Interfered'), maxSeq: 5 },
+  strainResponse('c.qing.strain6', Sequence.S6, { per: 1.2, seq: 6 }),
   {
     seq: 1, id: 'c.qing.s1', group: Group.Sequence, source: Sequence.S1,
     text: 'Crit. Rate +16%',

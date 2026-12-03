@@ -112,6 +112,11 @@ export interface Effect {
    */
   stackOn?: { on: Trigger[]; seconds: number; cooldown?: number; each?: true; gain?: number };
   /**
+   * A toggle the rotation times from named events, when its label can't say them: `on` events of the owner (anyone's
+   * with `anyone`) start it for `seconds` (Lynae's Visual Impact: 'kit:Visual Impact', 30s). From the text.
+   */
+  timed?: { on: Trigger[]; seconds: number; anyone?: true };
+  /**
    * While active, raises the stack limit of another condition (by its key).
    * `by`: adds stacks; `to`: sets a new limit. Raises sharing an `exclusive` group don't stack — the biggest wins.
    */

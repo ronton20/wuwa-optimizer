@@ -12,12 +12,14 @@ export type StatKey =
   | 'critRate' | 'critDmg' | 'energyRegen' | 'healing'
   | 'dmgGlacio' | 'dmgFusion' | 'dmgElectro' | 'dmgAero' | 'dmgSpectro' | 'dmgHavoc' | 'dmgPhysical'
   | 'dmgBasic' | 'dmgHeavy' | 'dmgSkill' | 'dmgLib' | 'dmgIntro' | 'dmgEcho' | 'dmgAll'
-  | 'defIgnore';
+  | 'defIgnore'
+  /** Tune Break Boost (points): raises Tune Break DMG and the Tune Strain - Interfered responses */
+  | 'tuneBreakBoost';
 
 export interface StatValue { stat: StatKey; value: number }
 
 /** Damage category the game uses for "X DMG Bonus" matching. */
-export type DmgType = 'Basic' | 'Heavy' | 'Skill' | 'Liberation' | 'Intro' | 'Outro' | 'Echo' | 'Other';
+export type DmgType = 'Basic' | 'Heavy' | 'Skill' | 'Liberation' | 'Intro' | 'Outro' | 'Echo' | 'TuneRupture' | 'Other';
 
 export interface HitTerm {
   /** Multiplier in percent at each skill level 1..10 (e.g. 37.72). */
@@ -80,7 +82,7 @@ export interface Character {
   weaponType: WeaponType;
   rarity: 4 | 5;
   /** Lv 90 base stats (before any weapon/echo/node). */
-  base: { hp: number; atk: number; def: number; critRate: number; critDmg: number; energyRegen: number };
+  base: { hp: number; atk: number; def: number; critRate: number; critDmg: number; energyRegen: number; tuneBreakBoost?: number };
   skills: Skill[];
   sequences: Sequence[];
   statNodes: StatNode[];

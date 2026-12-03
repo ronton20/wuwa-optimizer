@@ -30,7 +30,7 @@ export const STAT_LABEL: Record<StatKey, string> = {
   dmgSpectro: 'Spectro DMG Bonus', dmgHavoc: 'Havoc DMG Bonus', dmgPhysical: 'Physical DMG Bonus',
   dmgBasic: 'Basic Attack DMG Bonus', dmgHeavy: 'Heavy Attack DMG Bonus', dmgSkill: 'Resonance Skill DMG Bonus',
   dmgLib: 'Resonance Liberation DMG Bonus', dmgIntro: 'Intro Skill DMG Bonus', dmgEcho: 'Echo Skill DMG Bonus',
-  dmgAll: 'All-Attribute DMG Bonus', defIgnore: 'DEF Ignore',
+  dmgAll: 'All-Attribute DMG Bonus', defIgnore: 'DEF Ignore', tuneBreakBoost: 'Tune Break Boost',
 };
 
 /** Short names where a full one doesn't fit (Overview's stat panel and echo cards). */
@@ -177,6 +177,11 @@ export const ui = {
   allSets: 'All sets',
   costN: (n: number) => `Cost ${n}`,
   addEcho: 'Add an echo',
+  echoFromShot: 'From screenshots',
+  echoShotHint: 'Screenshots of the in-game echo screen (whole screen or a cutout of the name and stats). You can also paste one (Ctrl+V) on this tab.',
+  echoShotReading: (n: number) => `Reading ${n} screenshot${n === 1 ? '' : 's'}…`,
+  echoShotAdded: (n: number) => `Added ${n} echo${n === 1 ? '' : 'es'} to your spare echoes.`,
+  echoShotNone: 'No echo found in that image: use a screenshot of the in-game echo screen.',
   addEchoHint: 'Pick the echo: a new copy goes to your spare echoes, where you set its sonata, main stat and substats. Importing a WuwaBot card adds its echoes too.',
   bankEmpty: 'No echoes yet: your spare echoes and the ones your other Resonators wear show here. Add one with +, or import a WuwaBot card.',
   spareEcho: 'Spare echo',

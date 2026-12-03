@@ -1,6 +1,6 @@
 import type { GameData, StatKey } from '../../data/types';
 import { computeDamage } from '../damage/damage';
-import type { Build } from '../types';
+import type { Build, EchoPiece } from '../types';
 
 export type StatWeight = 'key' | 'minor' | 'none';
 
@@ -68,12 +68,12 @@ export interface EchoScore {
  * An echo scores sum(value / maxRoll × weight) over its substats, against the 5 highest weights at max roll = 100.
  * Main stats don't count: every echo of a cost can have the right one, the substats are what you farm.
  */
-export function echoScores(build: Build, data: GameData): (EchoScore | null)[] {
+/** `pieces`: which echoes to score with this build's weights (default: its own; spare echoes aren't added to the build). */
+export function echoScores(build: Build, data: GameData, pieces: (EchoPiece | null | undefined)[] = build.echoes): (EchoScore | null)[] {
   const hits = computeDamage(build, data, { noBreakdown: true }).hits;
   const sums = new Map<string, number>();
   for (const h of hits) sums.set(h.row.label, (sums.get(h.row.label) ?? 0) + h.avg * h.count);
   const row = [...sums].sort((a, b) => b[1] - a[1])[0]?.[0];
-  const pieces = build.echoes;
   if (!row) return pieces.map(() => null);
   const dmg = (extra?: { key: StatKey; value: number }) =>
     computeDamage(build, data, { noBreakdown: true, extra: extra && [{ id: 'probe', group: 'echo', source: 'probe', text: '', mods: [extra] }] })

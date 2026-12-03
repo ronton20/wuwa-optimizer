@@ -50,7 +50,7 @@ export function similarity(a: string, b: string) {
   return 1 - d[a.length][b.length] / Math.max(a.length, b.length);
 }
 
-function best<T>(text: string, items: T[], name: (t: T) => string): { item: T; score: number } | null {
+export function best<T>(text: string, items: T[], name: (t: T) => string): { item: T; score: number } | null {
   let top: { item: T; score: number } | null = null;
   for (const item of items) {
     const score = similarity(text, name(item));
@@ -60,7 +60,7 @@ function best<T>(text: string, items: T[], name: (t: T) => string): { item: T; s
 }
 
 /** Stat names as the card writes them. `pct` / `flat` = which StatKey a value with / without % means. */
-const CARD_STATS: { label: string; pct?: StatKey; flat?: StatKey }[] = [
+export const CARD_STATS: { label: string; pct?: StatKey; flat?: StatKey }[] = [
   { label: 'Crit. Rate', pct: 'critRate' }, { label: 'Crit. DMG', pct: 'critDmg' },
   { label: 'ATK', pct: 'atkPct', flat: 'atk' }, { label: 'HP', pct: 'hpPct', flat: 'hp' }, { label: 'DEF', pct: 'defPct', flat: 'def' },
   { label: 'Energy Regen', pct: 'energyRegen' }, { label: 'Healing Bonus', pct: 'healing' },
@@ -70,7 +70,7 @@ const CARD_STATS: { label: string; pct?: StatKey; flat?: StatKey }[] = [
   { label: 'Aero DMG Bonus', pct: 'dmgAero' }, { label: 'Spectro DMG Bonus', pct: 'dmgSpectro' }, { label: 'Havoc DMG Bonus', pct: 'dmgHavoc' },
 ];
 
-const VALUE = /(\d{1,4}(?:[.,]\d)?)\s*(%?)\s*[_\-—.,;:'"`|]*\s*$/;
+export const VALUE = /(\d{1,4}(?:[.,]\d)?)\s*(%?)\s*[_\-—.,;:'"`|]*\s*$/;
 
 /** "Resonance Liberation 9.4%" (+ continuation "DMG Bonus") -> { stat, value } */
 function readStat(name: string, valueText: string): StatValue | null {
@@ -85,7 +85,7 @@ function readStat(name: string, valueText: string): StatValue | null {
 }
 
 /** Snap an OCR'd substat to the closest real roll value (cards round, OCR misreads a digit now and then). */
-function snapRoll(s: StatValue, data: GameData): StatValue {
+export function snapRoll(s: StatValue, data: GameData): StatValue {
   const rolls = data.echoStats.subRolls[s.stat];
   if (!rolls) return s;
   const closest = rolls.reduce((a, v) => (Math.abs(v - s.value) < Math.abs(a - s.value) ? v : a), rolls[0]);

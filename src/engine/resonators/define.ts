@@ -8,7 +8,7 @@
  *   condition: stacks('Dark Cores consumed', 3, { start: 2 })     … starts at 2
  *   { key: 'c.carte.imprint' } on either: share one toggle / stack count with that effect id
  */
-import type { NegativeStatus } from '../enums';
+import type { NegativeStatus, Tune } from '../enums';
 import type { Effect, RowId } from '../types';
 
 /** A damage row: skill kind + its exact Skill Detail label. Each Resonator's enums.ts lists theirs as `Row`. */
@@ -54,6 +54,32 @@ export interface StatusRow {
 
 export const inflict = (rows: RowId[], status: NegativeStatus, stacks: number, extra: Pick<StatusRow, 'fromSeq' | 'mode'> = {}): StatusRow =>
   ({ rows, status, stacks, ...extra });
+
+/** A Tune Shifting state a line inflicts, in a Resonance Mode or always. */
+export interface Shift { state: typeof Tune.RuptureShifting | typeof Tune.StrainShifting; mode?: { key: string; is: number } }
+
+/**
+ * How a Resonator takes part in Tune Break (their TuneBreak skill text): the line they answer Tune Rupture - Interfered
+ * with (once every 8s per target), and whether they respond to Tune Strain - Interfered (each such Resonator in the team
+ * raises its stack limit by 1). `mode`: only in that Resonance Mode.
+ */
+export interface TuneKit {
+  rupture?: { line: SkillLine; mode?: { key: string; is: number } };
+  strain?: { mode?: { key: string; is: number } };
+}
+
+/**
+ * Responding to Tune Strain - Interfered (every Strain responder's TuneBreak text): "For each stack of Tune Strain -
+ * Interfered on the target, each point of <their> Tune Break Boost increases <their> total DMG against the target by
+ * 0.12%". `per`: Qingxiao S6 makes it 20% stronger. The rotation counts the stacks on the target.
+ */
+export const strainResponse = (id: string, source: string, extra: { per?: number; seq?: number; mode?: ModeOption } = {}) => ({
+  seq: extra.seq ?? 0, id, group: 'self' as const, source, ...(extra.mode ? { mode: extra.mode } : {}),
+  text: `Each Tune Strain - Interfered stack on the target: ${0.12 * (extra.per ?? 1)}% more DMG per point of Tune Break Boost`,
+  condition: stacks(`${'Tune Strain - Interfered'} stacks on the target`, 6, { start: 0 }),
+  mods: [{ key: 'amplify' as const, value: 0, fromStat: { stat: 'tuneBreakBoost' as const, over: 0, per: 0.12 * (extra.per ?? 1), max: 1000 } }],
+  appliesTo: { label: 'all their hits' },
+});
 
 // ---------------------------------------------------------------- resources
 
@@ -161,6 +187,8 @@ export interface SkillLine<R extends string = string> extends RowId {
   energy?: number;
   /** Negative Status stacks it inflicts */
   inflicts?: Omit<StatusRow, 'rows'>;
+  /** Tune Rupture / Tune Strain - Shifting it inflicts on hit (only in that Resonance Mode, when given) */
+  shifts?: Shift[];
   /** what changes its numbers: from a sequence, or in a situation (see LineChange) */
   changes?: LineChange<R>[];
   /** buffs that touch only this line: its sequence / inherent multiplier and crit upgrades (see LineUpgrade) */

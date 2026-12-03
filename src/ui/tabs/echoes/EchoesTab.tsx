@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import data from '../../../data/current';
 import { echoScores, statWeights } from '../../../engine';
 import type { EchoPiece } from '../../../engine/types';
@@ -31,7 +31,6 @@ export function EchoesTab({ characterId }: { characterId: number }) {
   const slots: (EchoPiece | undefined)[] = Array.from({ length: SLOTS }, (_, i) => build.echoes[i] ?? undefined);
   const total = slots.reduce((a, p) => a + costOf(p), 0);
   const weights = useMemo(() => statWeights(build, data), [build]);
-  const scores = useMemo(() => echoScores(build, data), [build]);
   const art = img(`charArt:${c.id}`) || img(`char:${c.id}`);
   const pieces = build.echoes.filter((p): p is EchoPiece => Boolean(p));
   const costLeft = MAX_COST - total + costOf(slots[slot]);
@@ -42,6 +41,31 @@ export function EchoesTab({ characterId }: { characterId: number }) {
       ? [{ key: `c:${b.characterId}:${i}`, piece: p, from: { char: b.characterId, slot: i }, owner: b.characterId }] : []))),
   ], [bank, builds, characterId]);
   const picked = items.find((x) => x.key === pickedKey);
+  // one pass: the slots, then every echo in the list, scored with this Resonator's weights
+  const allScores = useMemo(() => echoScores(build, data, [...Array.from({ length: SLOTS }, (_, i) => build.echoes[i]), ...items.map((x) => x.piece)]), [build, items]);
+  const scores = allScores.slice(0, SLOTS);
+  const scoreOf = (key: string) => allScores[SLOTS + items.findIndex((x) => x.key === key)] ?? null;
+
+  // echoes from screenshots: the file picker or a pasted image
+  const [status, setStatus] = useState<string | null>(null);
+  const addShots = async (files: File[]) => {
+    if (!files.length) return;
+    setStatus(ui.echoShotReading(files.length));
+    const { readEchoFile } = await import('../../../import/browser');
+    const read = await Promise.all(files.map((f) => readEchoFile(f).catch(() => ({ piece: null, level: null, warnings: ['not-an-echo'] }))));
+    const pieces = read.flatMap((r) => (r.piece ? [r.piece] : []));
+    if (pieces.length) { addToBank(pieces); setPicked(`b:${useBuilds.getState().bank.at(-1)!.id}`); }
+    const notes = read.flatMap((r) => r.warnings.map((w) => (w === 'not-an-echo' ? ui.echoShotNone : w)));
+    setStatus([pieces.length ? ui.echoShotAdded(pieces.length) : '', ...notes].filter(Boolean).join(' '));
+  };
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+      if (files.length) { e.preventDefault(); void addShots(files); }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  });
 
   const setPiece = (i: number, p: EchoPiece | undefined) =>
     update(characterId, (b) => {
@@ -72,7 +96,7 @@ export function EchoesTab({ characterId }: { characterId: number }) {
     const tooMuch = costOf(picked.piece) > costLeft;
     const from = picked.from;
     return (
-      <EchoPanel key={picked.key} heading={picked.owner ? ui.echoOf(nameOf(picked.owner)) : ui.spareEcho} main={false} piece={picked.piece} pieces={pieces} weights={weights} score={null}
+      <EchoPanel key={picked.key} heading={picked.owner ? ui.echoOf(nameOf(picked.owner)) : ui.spareEcho} main={false} piece={picked.piece} pieces={pieces} weights={weights} score={scoreOf(picked.key)}
         where={picked.owner ? ui.equippedBy(nameOf(picked.owner)) : ui.inBank}
         onChange={(p) => ('bank' in from ? editBankEcho(from.bank, p)
           : 'char' in from ? update(from.char, (b) => ({ ...b, echoes: b.echoes.map((x, k) => (k === from.slot ? p : x)) })) : undefined)}
@@ -125,7 +149,7 @@ export function EchoesTab({ characterId }: { characterId: number }) {
           </div>
         </div>
 
-        <EchoList items={items} picked={pickedKey} onPick={setPicked} nameOf={nameOf}
+        <EchoList items={items} picked={pickedKey} onPick={setPicked} nameOf={nameOf} scoreOf={scoreOf} onShots={addShots} status={status}
           onAdd={(e) => { addToBank([pieceFor(e)]); setPicked(`b:${useBuilds.getState().bank.at(-1)!.id}`); }} />
 
         {/* the Resonator, like the game's model */}

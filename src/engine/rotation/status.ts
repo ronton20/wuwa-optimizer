@@ -3,6 +3,7 @@ import { modeChoice } from '../effects';
 import type { Build } from '../types';
 import { type Move } from './machine';
 import { STATUS_ROWS } from '../resonators';
+import { tuneTracker, TUNE_MARKS, type TuneHit, type TuneMark } from './tune';
 
 /**
  * Negative Statuses on the target, and their damage (numbers: data.negativeStatus, from the game's buff data;
@@ -54,7 +55,7 @@ interface OnTarget { stacks: number; until: number; next: number; by: number; ra
 export const SNOW_RUST_BITE = 'Glacio Bite (Snow Rust)';
 
 /** What can be on the target: the Negative Statuses, and marks kits put there (Chisa's Unseen Snare). */
-export type Mark = NegativeStatus | 'Unseen Snare';
+export type Mark = NegativeStatus | 'Unseen Snare' | TuneMark;
 /** Statuses / marks a kit puts on the target from its own rules here, not from a skill line's `inflicts`. */
 export const KIT_INFLICTS: Record<string, Mark[]> = { Chisa: ['Unseen Snare', 'Havoc Bane'] };
 
@@ -73,6 +74,7 @@ export function statusTracker(team: number[], builds: Record<number, Build | und
   const lucillaChafeMode = !!lb && modeChoice('c.luc.mode', lb.conditions) === 0;
 
   const on = new Map<NegativeStatus, OnTarget>();
+  const tune = tuneTracker(team, builds, data);
   const get = (s: NegativeStatus) => on.get(s) ?? { stacks: 0, until: -Infinity, next: Infinity, by: -1, rage: 0 };
   let film = { left: 0, until: -1 };
   const rusted = new Set<number>();
@@ -151,16 +153,18 @@ export function statusTracker(team: number[], builds: Record<number, Build | und
   /** Stacks of a status on the target at time t (as of the last step). Glacio Chafe also counts as Glacio Bite. */
   const stacks = (s: Mark, t: number): number => {
     if (s === 'Unseen Snare') return t <= snareUntil ? 1 : 0;
-    const x = on.get(s);
+    if ((TUNE_MARKS as string[]).includes(s)) return tune.stacks(s as TuneMark, t);
+    const x = on.get(s as NegativeStatus);
     return (x && t <= x.until ? x.stacks : 0) || (s === 'Glacio Chafe' ? stacks('Glacio Bite', t) : 0);
   };
   const has = (s: Mark, t: number) => stacks(s, t) > 0;
 
   /** `applied`: each status inflicted and by whom (Glacio Bite also as Glacio Chafe), for buffs it triggers */
-  const step = (ctx: Ctx): { hits: StatusHit[]; info?: ChafeInfo; applied: { s: Mark; by: number }[] } => {
+  const step = (ctx: Ctx): { hits: StatusHit[]; info?: ChafeInfo; applied: { s: Mark; by: number }[]; tune: TuneHit[] } => {
     events = ctx.events;
     const { move, char, t } = ctx;
     const hits = advance(t);
+    const tuned = tune.step(ctx);
     const table = STATUS_ROWS[name(char)] ?? {};
     const glacio = hiyuki !== undefined ? 'Glacio Bite' : 'Glacio Chafe';
     // each inflicting row is one application
@@ -198,9 +202,9 @@ export function statusTracker(team: number[], builds: Record<number, Build | und
     if (suisui !== undefined && t - last(suisui, 'liberation', t) < 30) {
       for (const s of new Set([...apps.map((a) => a.s), ...hits.map((h) => h.status)])) if (s !== 'Havoc Bane') raise(s, t + 15);
     }
-    const applied = marks.concat(apps.flatMap(({ s, by }): { s: Mark; by: number }[] => (s === 'Glacio Bite' ? [{ s, by }, { s: 'Glacio Chafe', by }] : [{ s, by }])));
+    const applied = [...tuned.applied, ...marks].concat(apps.flatMap(({ s, by }): { s: Mark; by: number }[] => (s === 'Glacio Bite' ? [{ s, by }, { s: 'Glacio Chafe', by }] : [{ s, by }])));
 
-    if (!inflicted && !move.frostbind) return { hits, applied };
+    if (!inflicted && !move.frostbind) return { hits, applied, tune: tuned.hits };
     const g = get(glacio);
     const frostbind = !!move.frostbind && hiyuki !== undefined && g.stacks >= 10;
     if (frostbind) { g.stacks -= 10; if (!g.stacks) on.delete(glacio); }
@@ -213,7 +217,7 @@ export function statusTracker(team: number[], builds: Record<number, Build | und
       const pct = 102 + (hSeq >= 3 ? 488 : 0);
       for (let k = 0; k < bites; k++) hits.push({ status: 'Glacio Bite', by: hiyuki, pct, amplify: glacioAmp(t), snowRust: true });
     }
-    return { hits, applied, info: { inflicted, stacks: get(glacio).stacks, limit: limitOf(glacio, t), frostbind, snowRust: sr, bites } };
+    return { hits, applied, tune: tuned.hits, info: { inflicted, stacks: get(glacio).stacks, limit: limitOf(glacio, t), frostbind, snowRust: sr, bites } };
   };
 
   return { step, advance, has, stacks };

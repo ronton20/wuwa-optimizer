@@ -1,7 +1,7 @@
 import type { KitEffect } from '../types';
-import { toggle } from '../define';
-import { Group, Stat } from '../../enums';
-import { Inherent, Liberation } from './enums';
+import { strainResponse, toggle } from '../define';
+import { Group, Mod, Stat } from '../../enums';
+import { Forte, Inherent, Liberation } from './enums';
 
 /**
  * Mornye's own general buffs: inherent skills, Forte and sequences (`seq` = the sequence that unlocks it, 0 = base kit;
@@ -21,4 +21,14 @@ export const buffs: KitEffect[] = [
     condition: toggle('Inside High Syntony Field'),
     mods: [{ key: Stat.DefPct, value: 20 }],
   },
+  {
+    // Heavy Attack - Inversion: Observation Marker (30s); a Tune Break on it: Interfered Marker (8s, S1: 20s), counted
+    // while the target also has Tune Rupture / Strain - Interfered (S1: always). The rotation tracks it (rotation/tune.ts)
+    seq: 0, team: true, id: 'c.mor.marker', group: Group.Self, source: Forte.MassEnergyEquivalence,
+    text: 'Interfered Marker: the team deals 0.25% more DMG per 1% of Mornye’s Energy Regen over 100% (max 40%)',
+    condition: toggle('Target has Interfered Marker'),
+    mods: [{ key: Mod.Amplify, value: 0, fromStat: { stat: Stat.EnergyRegen, over: 100, per: 0.25, max: 40 } }],
+    appliesTo: { label: 'all hits' },
+  },
+  strainResponse('c.mor.strain', 'Tune Break · Responding to Tune Strain - Interfered'),
 ];

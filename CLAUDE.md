@@ -123,7 +123,8 @@ a `t{n}.` prefix on their ids and keys. Linked teammates follow the owner's own 
   "the in-game Suisui > Lucilla > Hiyuki rotation…" replays it), Chisa, Ciaccona, Cartethyia (the owner's ToA floor 1
   press list replays in "Chisa, Ciaccona and Cartethyia machines…"). From the kit text only: Qingxiao, Hsin (her machine
   follows her Resonance Mode: `machineFor` gets the build's `….mode` picks), Denia, Mornye (both teams of Qingxiao /
-  Hsin), Suoming, Lily, Rover: Electro. Everyone else uses `genericMachine`.
+  Hsin), Suoming, Lily, Rover: Electro; Aemeath and Lynae (with Qingxiao / Denia / Mornye) replay Prydwen's rotations.
+  Everyone else uses `genericMachine`.
 - **Unison** (Suoming, Hsin in Unison mode): `res.unison` on the leaving Resonator makes the switch Outro + Intro
   without full Concerto, keeps their Concerto, and presses the incoming Intro with `UNISON_RESPONSE` (Manifold Unison,
   Suoming's Unison Intros). `Move.spendConcerto`: moves that cost Concerto (Rover: Electro's held Overshock, Seal Master).
@@ -157,6 +158,16 @@ a `t{n}.` prefix on their ids and keys. Linked teammates follow the owner's own 
 - **Action times:** step's own time → the move's first skill line's `seconds` → the card's `timings` (move label, then
   kind) → the machine's `seconds` estimate →
   `DEFAULT_TIMES` (`actionTime` in `timing.ts`); the step panel says which one it used.
+- **Tune (`tune.ts`, composed into `status.ts`):** a line's `shifts` (by Resonance Mode) inflict Tune Rupture / Strain -
+  Shifting (25s, Lynae's text; the latest replaces the other). Every Resonator has a `Tune Break` button (0 damage: Tune
+  Break DMG isn't in the data; 1s placeholder; Off-Tune Level isn't simulated, the rotation places it). A Tune Break turns
+  Shifting into Interfered: Rupture (8s) fires each card's `tune.rupture` line once per 8s (Aemeath TR mode, Lynae, Mornye;
+  counted for the responder, `DmgType` TuneRupture: no crit except Aemeath S6's fixed 80% / 275%); Strain (30s) stacks up
+  to one per `tune.strain` responder (base 0 assumed) and `strainResponse` gives each responder 0.12% × Tune Break Boost ×
+  stacks (`tuneBreakBoost` stat: base 10 = the data's WeaknessMastery; Lynae's Visual Impact +40, `Effect.timed` on
+  `kit:Visual Impact`; Denia TS mode). Kit marks there too: Aemeath's Rupturous Trail + Seraphic Duet instances, Qingxiao's
+  Mindlock / Gathered Mind, Mornye's Observation → Interfered Marker. Buffs time from them like Negative Statuses.
+  Prydwen's rotations for both Tune teams replay in "Prydwen team rotations" (rotation.test.ts).
 - **Negative Statuses (`status.ts`):** which rows inflict what is each skill line's `inflicts`; each status's per-stack
   multipliers, period, duration and limit come from its base buff in `buff.json` (`data.negativeStatus`). Hits
   count for whoever applied the status. Stack limit +3 (raises don't stack): Chisa's Outro (hits, 15s), Suisui's
@@ -177,9 +188,10 @@ a `t{n}.` prefix on their ids and keys. Linked teammates follow the owner's own 
 
 Done: 21 kits modelled (17 marked UNVERIFIED), all weapon passives / sets / main echoes, team optimizer (rotation DPS),
 teams with linked builds, rotation screen with DPS, Concerto/Energy, timed buffs, buff lanes, main echo damage,
-Negative Status damage for all six statuses + Glacio Bite (game tables), 33 text-only hits for every Resonator.
+Negative Status damage for all six statuses + Glacio Bite (game tables), 33 text-only hits for every Resonator, Tune Break (Shifting → Interfered, Rupture responses, Strain stacks, Tune Break Boost).
 
-Waiting on the owner: Frostheart per attack, a Negative Status damage number other than Glacio Bite, and recordings of
+Waiting on the owner: an in-game Tune Break DMG number and a Tune Rupture response number (zones / crit), the base Tune
+Strain - Interfered stack limit, Shifting durations other than Lynae's, Lynae's Overflow / Lumiflow gains, Frostheart per attack, a Negative Status damage number other than Glacio Bite, and recordings of
 the Qingxiao (Denia, Mornye) and Hsin teams to replace the gauge estimates (the lines marked "estimate" in Denia's,
 Mornye's, Hsin's and Qingxiao's skills.ts) and their default action times.
 
@@ -235,8 +247,10 @@ The plan, in order:
    in the snapshot / cloud merge. Echoes tab: the list is your echoes (bank + other builds'), "+" adds from the
    game's catalogue (or drag one onto a slot), the panel edits / equips / deletes. A WuwaBot card import still sets
    that build's echoes. Left: the cloud merge keeps both copies when one device equipped an echo another still has
-   spare (bank items need a "moved/deleted" record); a "card echoes to the bank only" import; reading the in-game echo screen (screenshot OCR, any resolution: the owner plays at 2K; needs sample
-   screenshots in tests-support/).
+   spare (bank items need a "moved/deleted" record); a "card echoes to the bank only" import. Done (2026-12-03): echoes from in-game screenshots
+   (`import/readEchoShot.ts`: whole 16:9 screen or a cutout of the name + stats, OCR + the set icon; "+" → From screenshots,
+   or paste on the Echoes tab; samples in gitignored `tests-support/imports/echoes/`), and every listed echo shows its
+   score for the open Resonator (`echoScores(build, data, pieces)`).
 4. Optimizer v2, per team. First part done (2026-12-02): `optimize(build, data, opts, value)` scores by
    `teamValue` (the team's rotation DPS, a member's gear swapped in, linked teammates follow it); staged search (main
    stats that add nothing are skipped, best 6 weapons × best 6 layouts, 8 finalists); one worker per member; the

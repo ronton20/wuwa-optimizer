@@ -49,8 +49,8 @@ describe('rotation machines', () => {
 
   it('every Resonator has the same five buttons', () => {
     for (const c of data.characters) expect(machineFor(c.id, data).buttons.slice(0, 5).map((b) => b.id), c.name).toEqual(['basic', 'heavy', 'skill', 'liberation', 'echo']);
-    expect(machineFor(char(H).id, data).buttons.map((b) => b.id)).toEqual(['basic', 'heavy', 'skill', 'liberation', 'echo', 'stance']);
-    expect(machineFor(char(S).id, data).buttons.map((b) => b.id)).toEqual(['basic', 'heavy', 'skill', 'liberation', 'echo']);
+    expect(machineFor(char(H).id, data).buttons.map((b) => b.id)).toEqual(['basic', 'heavy', 'skill', 'liberation', 'echo', 'stance', 'tuneBreak']);
+    expect(machineFor(char(S).id, data).buttons.map((b) => b.id)).toEqual(['basic', 'heavy', 'skill', 'liberation', 'echo', 'tuneBreak']);
   });
 
   it("Hiyuki: each button does what it does in the game at that point", () => {
@@ -555,8 +555,10 @@ describe('Qingxiao and Hsin machines (from the kit text)', () => {
   };
 
   it('Qingxiao: Stringblade fills Qin Heart (1, 4) and Sword Cadence (2, 3) from the data, doubled by Heaven’s Clarity; Heavy → Ephemeral Transcendence → Heaven’s Reckoning', () => {
-    const q = run('Qingxiao', ['intro', 'basic', 'basic', 'basic', 'basic', 'skill', 'basic', 'basic', 'basic', 'basic', 'heavy', 'basic', 'basic', 'basic', 'basic', 'heavy', 'liberation']);
-    expect(q.gauge(1)).toEqual({ 'Qin Heart': 39, 'Sword Cadence': 30 }); // Stage 1: 19.48 × 2; Intro +30 Sword Cadence
+    // the Intro leaves her in the air: Skill there is Mid-air Stage 3, landing into Stringblade Stage 3
+    const q = run('Qingxiao', ['intro', 'skill', 'basic', 'basic', 'basic', 'skill', 'basic', 'basic', 'basic', 'basic', 'heavy', 'basic', 'basic', 'basic', 'basic', 'heavy', 'liberation']);
+    expect(q.labels[1]).toBe('Mid-air Attack - Stringblade Stage 3'); // Skill in the air
+    expect(q.labels[2]).toBe('Basic Attack - Stringblade Stage 3'); // after landing
     expect(q.labels[5]).toBe('Resonance Skill - Severing Note: Judgement');
     expect(q.labels[6]).toBe('Basic Attack - Stringblade Stage 4'); // Judgement chains into Stage 4
     expect(q.labels[10]).toBe('Heavy Attack - Stringblade');
@@ -566,6 +568,13 @@ describe('Qingxiao and Hsin machines (from the kit text)', () => {
     expect(hr.move.levels).toEqual({ 'c.qing.hr': 1 }); // Heavy Attack - Stringblade was cast with Heaven's Clarity
     expect(q.r.moves.filter((m) => m.via === 'press').flatMap((m) => m.warn)).toEqual([]);
     expect(q.r.moves.at(-1)!.concerto).toBe(100);
+  });
+
+  it('Qingxiao, Prydwen’s rotation: her Intro leaves her in the air (Mid-air 1-3, landing into Stage 3), Stage 4, Judgement, Heavy with full gauges', () => {
+    const q = run('Qingxiao', ['intro', 'basic', 'basic', 'basic', 'basic', 'basic', 'skill', 'heavy', 'basic', 'basic', 'basic', 'basic', 'heavy', 'liberation']);
+    expect(q.labels.slice(1, 8)).toEqual(['Mid-air Attack - Stringblade Stage 1', 'Mid-air Attack - Stringblade Stage 2', 'Mid-air Attack - Stringblade Stage 3',
+      'Basic Attack - Stringblade Stage 3', 'Basic Attack - Stringblade Stage 4', 'Resonance Skill - Severing Note: Judgement', 'Heavy Attack - Stringblade']);
+    expect(q.r.moves.filter((m) => m.via === 'press').flatMap((m) => m.warn)).toEqual([]);
   });
 
   it('Qingxiao: Severing Note during Stage 2 is Ascendant; a Heavy without full gauges warns', () => {
@@ -749,5 +758,151 @@ describe('Qingxiao team (Denia, Mornye) and Hsin teams (Suoming, Lily, Rover: El
   it('Rover: Electro: a held Overshock without 120 Electric Surge and 60 Concerto warns', () => {
     const r = solo('Rover: Electro', ['hold']);
     expect(r.pressed[0].warn).toEqual(expect.arrayContaining(['Overshock needs 120 Electric Surge (has 0)', 'Not enough Concerto (0 / 60)']));
+  });
+});
+
+describe('Tune Break: Shifting → Interfered, responses, Strain stacks (rotation/tune.ts)', () => {
+  const builds = (names: string[], extra: Record<string, Partial<Build>> = {}) => Object.fromEntries(names.map((n) => {
+    const id = char(n).id;
+    const b = { ...defaultBuild(id), enemy: { level: 100, res: uniformRes(0) } };
+    return [id, { ...b, ...extra[n], conditions: { ...b.conditions, ...extra[n]?.conditions } }];
+  }));
+  const step = (name: string, button: string): RotationStep => ({ char: char(name).id, button });
+  const RUPTURE = ['Aemeath', 'Lynae', 'Mornye'];
+  const TR = { Aemeath: { conditions: { 'c.aem.mode': 1 } }, Lynae: { conditions: { 'c.lyn.mode': 0 } } };
+
+  it('every Tune Break Resonator gets the Tune Break button (0 damage, the tuneBreak event)', () => {
+    for (const n of [...RUPTURE, 'Qingxiao', 'Denia']) {
+      const m = machineFor(char(n).id, data);
+      expect(m.buttons.map((b) => b.id), n).toContain('tuneBreak');
+      const { move } = m.press(m.initial(), 'tuneBreak');
+      expect(move.rows).toEqual([]);
+      expect(move.events).toContain('tuneBreak');
+    }
+  });
+
+  it('Tune Rupture: Lynae’s Intro inflicts Shifting; a Tune Break → Interfered and the three responses hit once per 8s', () => {
+    const r = simulate({ steps: [step('Lynae', 'intro'), step('Lynae', 'tuneBreak'), step('Lynae', 'tuneBreak')], freezeLiberation: true }, builds(RUPTURE, TR), data);
+    const tb = r.moves.filter((m) => m.move.events.includes('tuneBreak'));
+    const rows = tb[0].hits.map((h) => h.row.row).sort();
+    expect(rows).toEqual(['Tune Rupture Response - Particle Jet DMG', 'Tune Rupture Response - Spectral Analysis DMG', 'Tune Rupture Response - Starburst DMG']);
+    expect(tb[0].hits.every((h) => h.value > 0)).toBe(true);
+    // the second Tune Break: no Shifting left on the target, no responses
+    expect(tb[1].hits).toEqual([]);
+    // each response counts for whoever dealt it
+    for (const n of RUPTURE) expect(r.byChar[char(n).id], n).toBeGreaterThan(0);
+  });
+
+  it('Aemeath in Fusion Burst mode doesn’t respond; Tune Rupture DMG doesn’t crit unless S6 gives it a fixed rate', () => {
+    const fb = simulate({ steps: [step('Lynae', 'intro'), step('Lynae', 'tuneBreak')], freezeLiberation: true }, builds(RUPTURE, { ...TR, Aemeath: { conditions: { 'c.aem.mode': 0 } } }), data);
+    expect(fb.moves[1].hits.map((h) => h.row.row)).not.toContain('Tune Rupture Response - Starburst DMG');
+    const jet = (seq: number) => {
+      const b = builds(['Aemeath'], { Aemeath: { sequence: seq, conditions: { 'c.aem.mode': 1 } } })[char('Aemeath').id];
+      return computeDamage(b, data, { only: { skillKind: 'Forte', row: 'Tune Rupture Response - Starburst DMG' } }).hits[0];
+    };
+    expect(jet(0).zones.critRate).toBe(0);
+    expect(jet(0).avg).toBeCloseTo(jet(0).nonCrit, 6);
+    expect(jet(6).zones.critRate).toBe(80);
+    expect(jet(6).zones.critDmg).toBe(275);
+  });
+
+  it('Tune Strain: stacks up to one per Strain responder; Qingxiao’s Gathered Mind adds one; Mindlock counts', () => {
+    const team = ['Qingxiao', 'Denia', 'Mornye'];
+    const ts = { Denia: { conditions: { 'c.den.mode': 1 } } };
+    const r = simulate({ steps: [step('Qingxiao', 'skill'), step('Qingxiao', 'tuneBreak'), step('Qingxiao', 'skill'), step('Qingxiao', 'tuneBreak'), step('Qingxiao', 'skill')], freezeLiberation: true }, builds(team, ts), data);
+    // the Strain response counts per stack on the target: Qingxiao's last Skill has it at the limit (3: all three respond)
+    const last = r.moves.at(-1)!;
+    expect(last.buffs.join(' ')).toMatch(/Responding to Tune Strain/);
+    const first = r.moves[0];
+    expect(first.buffs.join(' ')).not.toMatch(/Responding to Tune Strain/);
+    expect(last.damage).toBeGreaterThan(first.damage);
+  });
+});
+
+describe('Prydwen team rotations (steady state: everyone starts with full Concerto)', () => {
+  const team = (names: string[], cond: Record<string, Record<string, number>>, seq: Record<string, number> = {}) => Object.fromEntries(names.map((n) => {
+    const b = { ...defaultBuild(char(n).id), enemy: { level: 100, res: uniformRes(0) }, sequence: seq[n] ?? 0, team: names.filter((x) => x !== n).map(mate) };
+    return [b.characterId, { ...b, conditions: { ...b.conditions, ...cond[n] } }];
+  }));
+  const p = (n: string, ...bs: string[]): RotationStep[] => bs.map((button) => ({ char: char(n).id, button }));
+  const of = (r: ReturnType<typeof simulate>, n: string) => r.moves.filter((m) => m.char === char(n).id);
+  const pressed = (r: ReturnType<typeof simulate>, n: string) => of(r, n).filter((m) => m.via === 'press');
+
+  // Aemeath: opener Skill (Form Switch → Mech 1), Mech 2, 3; Mornye: loop; Lynae: standard; Aemeath: standard loop
+  const RUPTURE = [
+    ...p('Aemeath', 'skill', 'basic', 'basic'),
+    ...p('Mornye', 'basic', 'basic', 'basic', 'skill', 'heavy', 'liberation'),
+    ...p('Lynae', 'skill', 'liberation', 'heavy', 'jump', 'jump', 'jump', 'basic', 'tuneBreak'),
+    ...p('Aemeath', 'jump', 'liberation', 'basic', 'basic', 'basic', 'skill', 'basic', 'basic', 'basic', 'skill', 'heavy', 'skill'),
+  ];
+  const ruptureTeam = (seq: Record<string, number> = {}) => team(['Aemeath', 'Lynae', 'Mornye'], { Aemeath: { 'c.aem.mode': 1 }, Lynae: { 'c.lyn.mode': 0 } }, seq);
+
+  it('Aemeath / Lynae / Mornye: every move as Prydwen lists it, no warnings, Concerto for every switch', () => {
+    const r = simulate({ steps: RUPTURE, freezeLiberation: true, fullConcerto: true }, ruptureTeam(), data);
+    expect(r.moves.flatMap((m) => m.warn)).toEqual([]);
+    expect(pressed(r, 'Lynae').map((m) => m.move.label)).toEqual(['Resonance Skill - Lynae-Style Palettes', 'Resonance Liberation - Prismatic Overblast',
+      'Basic Attack - Spark Collision Lv. 3', 'Basic Attack - Polychrome Leap 1', 'Basic Attack - Polychrome Leap 2', 'Basic Attack - Polychrome Leap 3',
+      'Basic Attack - Visual Impact', 'Tune Break']);
+    expect(pressed(r, 'Aemeath').slice(3).map((m) => m.move.label)).toEqual(['Jump', 'Resonance Liberation - Heavenfall Edict: Overdrive',
+      'Basic Attack - Mech Stage 2', 'Basic Attack - Mech Stage 3', 'Basic Attack - Mech Stage 4', 'Forte Circuit - Seraphic Duet: Encore',
+      'Basic Attack - Aemeath Stage 2', 'Basic Attack - Aemeath Stage 3', 'Basic Attack - Aemeath Stage 4', 'Forte Circuit - Seraphic Duet: Overture',
+      'Heavy Attack - Mech Charged II', 'Resonance Liberation - Heavenfall Edict: Finale']);
+    // the switches: Aemeath → Mornye → Lynae → Aemeath, each with an Outro and an Intro
+    expect(r.moves.filter((m) => m.via === 'swap').map((m) => m.move.kind)).toEqual(['Outro', 'Intro', 'Outro', 'Intro', 'Outro', 'Intro']);
+    expect(of(r, 'Aemeath').at(-1)!.concerto).toBe(100);
+  });
+
+  it('…Synchronization Rate: Encore at 159, Overture at 105, Charged II in Instant Response → 200, Finale empties both rates', () => {
+    const r = simulate({ steps: RUPTURE, freezeLiberation: true, fullConcerto: true }, ruptureTeam(), data);
+    const sync = (label: RegExp) => { const i = r.moves.findIndex((m) => label.test(m.move.label)); return r.states[r.moves[i - 1].step].get(char('Aemeath').id)!.res!; };
+    expect(sync(/Encore/).sync).toBeCloseTo(158.69, 1);
+    expect(sync(/Overture/).sync).toBeCloseTo(105.1, 1);
+    expect(sync(/Charged II/)).toMatchObject({ rate: 4, instant: 1 });
+    expect(sync(/Finale/)).toMatchObject({ sync: 200, rate: 4 });
+  });
+
+  it('…Tune: Lynae’s Visual Impact → Tune Break: three responses; both Duets deal their Tune Rupture instances with the Trail; Visual Impact’s Tune Break Boost reaches Aemeath', () => {
+    const r = simulate({ steps: RUPTURE, freezeLiberation: true, fullConcerto: true }, ruptureTeam(), data);
+    const tb = r.moves.find((m) => m.move.label === 'Tune Break')!;
+    expect(tb.hits.map((h) => h.row.row).sort()).toEqual(['Tune Rupture Response - Particle Jet DMG', 'Tune Rupture Response - Spectral Analysis DMG', 'Tune Rupture Response - Starburst DMG']);
+    const duets = r.moves.filter((m) => /Seraphic Duet/.test(m.move.label));
+    for (const d of duets) expect(d.hits.find((h) => h.row.row === 'Seraphic Duet Bonus DMG (Per Instance)')?.row.times).toBe(15); // Stardust Resonance: 5 + 10
+    // Overdrive keeps the Trail for the first Duet: both remove 30 stacks
+    expect(duets[0].hits.at(-1)!.value).toBeCloseTo(duets[1].hits.at(-1)!.value, -2);
+    expect(of(r, 'Aemeath').find((m) => /Overdrive/.test(m.move.label))!.buffs.join(' ')).toMatch(/Visual Impact/);
+  });
+
+  // Qingxiao / Denia / Mornye: Mornye's opener, Denia's standard rotation (Tune Break at the end), Qingxiao's standard
+  const STRAIN = [
+    ...p('Mornye', 'basic', 'basic', 'basic', 'heavy', 'basic', 'basic', 'basic', 'skill', 'heavy', 'liberation'),
+    ...p('Denia', 'basic', 'skill', 'liberation', 'basic', 'basic', 'jump', 'basic', 'basic', 'skill', 'skill', 'liberation', 'tuneBreak'),
+    ...p('Qingxiao', 'basic', 'basic', 'basic', 'basic', 'basic', 'skill', 'heavy', 'basic', 'basic', 'basic', 'basic', 'heavy', 'tuneBreak', 'liberation'),
+  ];
+  const strainTeam = () => team(['Qingxiao', 'Denia', 'Mornye'], { Denia: { 'c.den.mode': 1 } });
+
+  it('Qingxiao / Denia / Mornye: every move as Prydwen lists it, no warnings', () => {
+    const r = simulate({ steps: STRAIN, freezeLiberation: true, fullConcerto: true }, strainTeam(), data);
+    expect(r.moves.flatMap((m) => m.warn)).toEqual([]);
+    expect(pressed(r, 'Mornye').map((m) => m.move.label)).toEqual(['Basic Attack Stage 1', 'Basic Attack Stage 2', 'Basic Attack Stage 3',
+      'Heavy Attack - Geopotential Shift + Syntony Field', 'Basic Attack - Wide Field Observation Mode Stage 1', 'Basic Attack - Wide Field Observation Mode Stage 2',
+      'Basic Attack - Wide Field Observation Mode Stage 3', 'Resonance Skill - Distributed Array', 'Heavy Attack - Inversion', 'Resonance Liberation - Critical Protocol']);
+    expect(pressed(r, 'Denia').map((m) => m.move.label).slice(0, 9)).toEqual(['Basic Attack - Stagecraft Form Stage 4', 'Resonance Skill - Phantom Bubble - Stagecraft Form',
+      'Resonance Liberation - Final Act - Stagecraft Form', 'Basic Attack - Breakdown Form Stage 1', 'Basic Attack - Breakdown Form Stage 2', 'Jump',
+      'Mid-air Attack - Breakdown Form Stage 1', 'Mid-air Attack - Breakdown Form Stage 2', 'Resonance Skill - Banish - Breakdown Form Stage 1']);
+    expect(pressed(r, 'Qingxiao').map((m) => m.move.label).slice(0, 7)).toEqual(['Mid-air Attack - Stringblade Stage 1', 'Mid-air Attack - Stringblade Stage 2',
+      'Mid-air Attack - Stringblade Stage 3', 'Basic Attack - Stringblade Stage 3', 'Basic Attack - Stringblade Stage 4', 'Resonance Skill - Severing Note: Judgement', 'Heavy Attack - Stringblade']);
+  });
+
+  it('…Tune Strain stacks: 2 after Denia’s Tune Break (+1 Gathered Mind), 3 (the limit: three responders) after the second; Mindlock 3 → 6 → 8; Interfered Marker from Inversion + Tune Break', () => {
+    const r = simulate({ steps: STRAIN, freezeLiberation: true, fullConcerto: true }, strainTeam(), data);
+    const q = pressed(r, 'Qingxiao');
+    const lane = (m: (typeof q)[number], re: RegExp) => m.buffs.find((x) => re.test(x));
+    expect(lane(q[0], /Tune Strain - Interfered stacks/)).toMatch(/×2$/);
+    expect(lane(q[0], /Mindlock stacks/)).toMatch(/×3$/);
+    expect(lane(q[7], /Mindlock stacks/)).toMatch(/×6$/); // after Heavy Attack - Stringblade
+    expect(lane(q.at(-1)!, /Tune Strain - Interfered stacks/)).toMatch(/×3$/);
+    expect(lane(q.at(-1)!, /Mindlock stacks/)).toMatch(/×8$/);
+    // Interfered Marker: Mornye's Inversion put Observation Marker on the target, Denia's Tune Break turned it (8s)
+    expect(q[0].buffs.join(' ')).toMatch(/Interfered Marker/);
   });
 });

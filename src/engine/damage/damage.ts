@@ -44,25 +44,30 @@ function hitValue(stats: Stats, effects: ActiveEffect[], term: HitTerm, level: n
   const s = stats.sheet;
   let multBonus = 0, amplify = 0, resShred = 0;
   let dmgBonus = s.dmgAll + s[ELEMENT_BONUS[h.element]] + (TYPE_BONUS[h.dmgType] ? s[TYPE_BONUS[h.dmgType]!] : 0);
-  let critRate = s.critRate, critDmg = s.critDmg, defIgnore = s.defIgnore;
+  // Tune Rupture DMG can't crit, except with a fixed Crit. Rate / DMG an effect aimed at it gives (Aemeath S6)
+  const tune = h.dmgType === 'TuneRupture';
+  let critRate = tune ? 0 : s.critRate, critDmg = tune ? 0 : s.critDmg, defIgnore = s.defIgnore;
 
   for (const { effect, level: lv } of effects) {
     if (lv <= 0 || skip.has(effect.group)) continue;
     const hitSpecific = Boolean(effect.appliesTo);
     if (hitSpecific && !matches(effect.appliesTo, h)) continue;
     for (const m of effect.mods) {
-      const v = m.fromStat ? (hitSpecific ? fromStatValue(m.fromStat, s) : 0) : modValue(m, effect, lv);
+      // a stat-scaled mod on a stack condition counts per stack (Tune Strain - Interfered × Tune Break Boost)
+      const v = m.fromStat ? (hitSpecific ? fromStatValue(m.fromStat, s) * (effect.condition?.kind === 'stacks' ? lv : 1) : 0) : modValue(m, effect, lv);
+      const forTune = !tune || !!effect.appliesTo?.dmgTypes?.includes('TuneRupture');
       if (m.key === 'amplify') amplify += v;
       else if (m.key === 'multBonus') multBonus += v;
       else if (m.key === 'resShred') resShred += v;
       else if (!hitSpecific) continue; // plain stats are already in the sheet
-      else if (m.key === 'critRate') critRate += v;
-      else if (m.key === 'critDmg') critDmg += v;
+      else if (m.key === 'critRate') critRate += forTune ? v : 0;
+      else if (m.key === 'critDmg') critDmg += forTune ? v : 0;
       else if (m.key === 'defIgnore') defIgnore += v;
       else if (m.key === 'dmgAll' || m.key === ELEMENT_BONUS[h.element] || m.key === TYPE_BONUS[h.dmgType]) dmgBonus += v;
     }
   }
 
+  if (tune && !critDmg) critDmg = 100;
   const scalingStat = stats.total[term.scaling];
   const multiplier = term.pct[level - 1] / 100;
   const defMult = defMultiplier(enemy.level, defIgnore);

@@ -30,21 +30,21 @@ export const Skill = {
   // Normal · Ground State Calibration
   BasicAttackStage1: line('Normal', 'Basic Attack Stage 1 DMG', {
     data: { multiplier: '22.27%+16.71%*2', scaling: 'atk', element: 'Fusion', type: 'Basic', concerto: 2.8, energy: 0.89, skillIcon: 'skill:1004401' },
-    gains: { RestMassEnergy: 25 }, // estimate (see resources.ts)
+    gains: { RestMassEnergy: 34 }, // estimate: Prydwen’s opener reaches Geopotential Shift after Basic 1-3 (see resources.ts)
     upgrades: [
       UPGRADE_S2,
     ],
   }),
   BasicAttackStage2: line('Normal', 'Basic Attack Stage 2 DMG', {
     data: { multiplier: '23.86%+23.86%+17.90%*4', scaling: 'atk', element: 'Fusion', type: 'Basic', concerto: 6, energy: 1.92, skillIcon: 'skill:1004401' },
-    gains: { RestMassEnergy: 25 }, // estimate
+    gains: { RestMassEnergy: 34 }, // estimate (Basic 1-3 fill it)
     upgrades: [
       UPGRADE_S2,
     ],
   }),
   BasicAttackStage3: line('Normal', 'Basic Attack Stage 3 DMG', {
     data: { multiplier: '41.36%+10.34%*6', scaling: 'atk', element: 'Fusion', type: 'Basic', concerto: 5.2, energy: 1.67, skillIcon: 'skill:1004401' },
-    gains: { RestMassEnergy: 25 }, // estimate
+    gains: { RestMassEnergy: 34 }, // estimate (Basic 1-3 fill it)
     upgrades: [
       UPGRADE_S2,
     ],
@@ -174,9 +174,15 @@ export const Skill = {
     ],
   }),
   TuneRuptureResponseParticleJet: line('Forte', 'Tune Rupture Response - Particle Jet DMG', {
-    data: { multiplier: '298.22%', scaling: 'atk', element: 'Fusion', type: 'Other', skillIcon: 'skill:1004407' },
+    data: { multiplier: '298.22%', scaling: 'atk', element: 'Fusion', type: 'TuneRupture', skillIcon: 'skill:1004407' },
     upgrades: [
       UPGRADE_S2,
+      upgrade({
+        seq: 5, id: 'c.mor.s5.jet', group: Group.Sequence, source: Sequence.S5,
+        text: 'Tune Rupture Response - Particle Jet multiplier +160%',
+        mods: [{ key: Mod.MultBonus, value: 160 }],
+        label: 'Particle Jet',
+      }),
     ],
   }),
 };

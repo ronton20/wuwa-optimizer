@@ -1,3 +1,4 @@
+import { modes } from '../define';
 
 /**
  * Lynae's own terms, from the game data (scripts/resonatorEnums.ts). Use these instead of typing names:
@@ -68,3 +69,6 @@ export const Intro = {
 export const Outro = {
   LetsHitTheRoad: "Outro · Let's Hit the Road!",
 } as const;
+
+/** Resonance Mode: which Shifting her Photochromic Flux inflicts. */
+export const ResonanceMode = modes('c.lyn.mode', 'Resonance Mode', { TuneRupture: 'Tune Rupture', TuneStrain: 'Tune Strain' });
